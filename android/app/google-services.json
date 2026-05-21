@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "353131606003",
+    "firebase_url": "https://saritrack-53c44-default-rtdb.firebaseio.com",
+    "project_id": "saritrack-53c44",
+    "storage_bucket": "saritrack-53c44.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:353131606003:android:816df776bd86fabf696c86",
+        "android_client_info": {
+          "package_name": "com.example.sari_track_application"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdms959g34Dif59dr4VDtv4X6chA84qo4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
