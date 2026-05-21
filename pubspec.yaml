@@ -31,6 +31,20 @@ dev_dependencies:
   flutter_lints: ^3.0.0
   path_provider: ^2.1.3
   share_plus: ^9.0.0
+  flutter_launcher_icons: ^0.11.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sari_logo.png
+
+# Configuration for flutter_launcher_icons. After placing your PNG at
+# `assets/sari_logo.png`, run:
+#
+#   flutter pub get
+#   flutter pub run flutter_launcher_icons:main
+#
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/sari_logo.png"

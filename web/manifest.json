@@ -1,6 +1,6 @@
 {
-    "name": "sari_track_application",
-    "short_name": "sari_track_application",
+    "name": "SariTracker",
+    "short_name": "SariTracker",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

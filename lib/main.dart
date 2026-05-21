@@ -11,9 +11,7 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const SariTrackApp());
 }
 
@@ -23,12 +21,8 @@ class SariTrackApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'SariTrack',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.orange),
-      ),
+      debugShowCheckedModeBanner: false,
       home: const MainNavigationController(),
     );
   }
@@ -38,7 +32,8 @@ class MainNavigationController extends StatefulWidget {
   const MainNavigationController({super.key});
 
   @override
-  State<MainNavigationController> createState() => _MainNavigationControllerState();
+  State<MainNavigationController> createState() =>
+      _MainNavigationControllerState();
 }
 
 class _MainNavigationControllerState extends State<MainNavigationController> {
@@ -54,6 +49,15 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   bool _obscureSignInPassword = true;
   bool _obscureSignUpPassword = true;
   bool _obscureProfilePassword = true;
+  // Sell screen state
+  String? _latestScannedBarcode;
+  Map<String, dynamic>? _latestScannedProduct;
+  String? _latestScannedDocId;
+  bool _isProcessingSale = false;
+  int _sellQty = 1;
+  // Restock mode/state
+  bool _isRestockMode = false;
+  int _restockQty = 1;
 
   // Controllers for Adding Product
   final _nameController = TextEditingController();
@@ -64,6 +68,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   final _quantityController = TextEditingController();
   final _minStockController = TextEditingController();
   final _imageUrlController = TextEditingController();
+  final _barcodeController = TextEditingController();
   final _searchController = TextEditingController();
 
   // Controllers for Authentication
@@ -107,6 +112,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     _quantityController.dispose();
     _minStockController.dispose();
     _imageUrlController.dispose();
+    _barcodeController.dispose();
     _signInEmailController.dispose();
     _signInPasswordController.dispose();
     _signUpNameController.dispose();
@@ -128,9 +134,19 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: ((_currentPage >= 2 && _currentPage <= 6) || _currentPage == 8) ? _customAppBar("SariTrack") : null, // AppBar for main app screens
+      appBar:
+          ((_currentPage >= 2 && _currentPage <= 6) ||
+              _currentPage == 8 ||
+              _currentPage == 9)
+          ? _customAppBar("SariTrack")
+          : null, // AppBar for main app screens
       // Drawer only shows if we are past the Splash and Sign In screens
-      drawer: ((_currentPage >= 2 && _currentPage <= 6) || _currentPage == 8) ? _buildSidebar() : null, 
+      drawer:
+          ((_currentPage >= 2 && _currentPage <= 6) ||
+              _currentPage == 8 ||
+              _currentPage == 9)
+          ? _buildSidebar()
+          : null,
       body: PageView(
         controller: _pageController,
         physics: const NeverScrollableScrollPhysics(),
@@ -144,6 +160,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           _buildReportsScreen(), // This is the screen from Group 14.png
           _buildSignUpScreen(), // New Sign Up Screen at index 7
           _buildProfileScreen(), // Profile Screen at index 8
+          _buildSellProductsScreen(), // Sell Products screen at index 9
         ],
       ),
     );
@@ -166,13 +183,17 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             const Icon(Icons.storefront, size: 100, color: Colors.black87),
             const Text(
               'SariTrack',
-              style: TextStyle(fontSize: 42, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(
+                fontSize: 42,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(height: 50),
             ElevatedButton(
               onPressed: () => _navigateTo(1),
               child: const Text("Get Started"),
-            )
+            ),
           ],
         ),
       ),
@@ -186,14 +207,23 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         Container(
           height: 250,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [Color(0xFFFF8A50), Color(0xFFFFD180)]),
+            gradient: LinearGradient(
+              colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+            ),
           ),
           child: const Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.storefront, size: 40, color: Colors.black87),
-                Text('SariTrack', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                Text(
+                  'SariTrack',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ],
             ),
           ),
@@ -201,27 +231,41 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            height: MediaQuery.of(context).size.height * 0.75,
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.of(context).size.height * 0.65,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.only(topLeft: Radius.circular(150), topRight: Radius.circular(150)),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(150),
+                topRight: Radius.circular(150),
+              ),
             ),
             padding: const EdgeInsets.all(30),
             child: SingleChildScrollView(
               child: Column(
                 children: [
                   const SizedBox(height: 40),
-                  const Text("Sign In", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                  const Text(
+                    "Sign In",
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 40),
-                  _buildTextField("Username/Email", "Enter Username/Email", controller: _signInEmailController),
+                  _buildTextField(
+                    "Username/Email",
+                    "Enter Username/Email",
+                    controller: _signInEmailController,
+                  ),
                   const SizedBox(height: 20),
                   _buildTextField(
-                    "Password", 
-                    "Enter Password", 
-                    isPassword: true, 
+                    "Password",
+                    "Enter Password",
+                    isPassword: true,
                     controller: _signInPasswordController,
                     obscureText: _obscureSignInPassword,
-                    onToggleVisibility: () => setState(() => _obscureSignInPassword = !_obscureSignInPassword),
+                    onToggleVisibility: () => setState(
+                      () => _obscureSignInPassword = !_obscureSignInPassword,
+                    ),
                   ),
                   const SizedBox(height: 40),
                   SizedBox(
@@ -230,10 +274,15 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFFF6D2E),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       onPressed: _handleSignIn,
-                      child: const Text("Sign In", style: TextStyle(fontSize: 22, color: Colors.white)),
+                      child: const Text(
+                        "Sign In",
+                        style: TextStyle(fontSize: 22, color: Colors.white),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -243,7 +292,13 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                       const Text("Don't have an account?"),
                       TextButton(
                         onPressed: () => _navigateTo(7),
-                        child: const Text("Create Account", style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          "Create Account",
+                          style: TextStyle(
+                            color: Colors.orange,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -251,7 +306,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               ),
             ),
           ),
-        )
+        ),
       ],
     );
   }
@@ -264,17 +319,24 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       );
       _navigateTo(2);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Sign In Failed: $e")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Sign In Failed: $e")));
     }
   }
 
   void _showNotification(String message) {
+    // Show a floating SnackBar positioned near the top of the screen
+    ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.only(top: 16, left: 16, right: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         backgroundColor: const Color(0xFFFF6D2E),
+        elevation: 6,
+        duration: const Duration(seconds: 3),
       ),
     );
   }
@@ -292,8 +354,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('products').snapshots(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
+
         final products = snapshot.data?.docs ?? [];
         final query = _searchController.text.toLowerCase();
 
@@ -302,10 +365,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         final filteredProducts = products.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return (data['name'] ?? '').toLowerCase().contains(query) ||
-                 (data['category'] ?? '').toLowerCase().contains(query) ||
-                 (data['distributor'] ?? '').toLowerCase().contains(query);
+              (data['category'] ?? '').toLowerCase().contains(query) ||
+              (data['distributor'] ?? '').toLowerCase().contains(query);
         }).toList();
-        
+
         // Sort products alphabetically if needed (for "All Products" or "Alphabetical")
         if (_sortOption == 'All Products' || _sortOption == 'Alphabetical') {
           filteredProducts.sort((a, b) {
@@ -323,11 +386,14 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           groups.putIfAbsent(key, () => []).add(doc);
         }
 
-        bool showProducts = _selectedCategory != null || _sortOption == 'All Products';
-        List<QueryDocumentSnapshot> productsToDisplay = showProducts 
-            ? (_selectedCategory != null ? (groups[_selectedCategory] ?? []) : filteredProducts)
+        bool showProducts =
+            _selectedCategory != null || _sortOption == 'All Products';
+        List<QueryDocumentSnapshot> productsToDisplay = showProducts
+            ? (_selectedCategory != null
+                  ? (groups[_selectedCategory] ?? [])
+                  : filteredProducts)
             : [];
-            
+
         // Ensure items are sorted alphabetically for the scroller
         if (showProducts) {
           productsToDisplay.sort((a, b) {
@@ -342,17 +408,31 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: _headerBanner(
-                isManagement && _selectedProductIds.isNotEmpty 
-                    ? "${_selectedProductIds.length} Selected" 
-                    : (isManagement ? "Manage Inventory" : "My Inventory"), 
+                isManagement && _selectedProductIds.isNotEmpty
+                    ? "${_selectedProductIds.length} Selected"
+                    : (isManagement ? "Manage Inventory" : "My Inventory"),
                 "Search and Organize",
                 actions: [
                   if (isManagement && _selectedProductIds.isNotEmpty)
-                    IconButton(icon: const Icon(Icons.delete_sweep, color: Colors.white), onPressed: _confirmBulkDelete),
-                  if (isManagement && _sortOption == 'Category' && !showProducts)
-                    IconButton(icon: const Icon(Icons.settings_suggest, color: Colors.white), onPressed: _showCategoryManager),
+                    IconButton(
+                      icon: const Icon(Icons.delete_sweep, color: Colors.white),
+                      onPressed: _confirmBulkDelete,
+                    ),
+                  if (isManagement &&
+                      _sortOption == 'Category' &&
+                      !showProducts)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.settings_suggest,
+                        color: Colors.white,
+                      ),
+                      onPressed: _showCategoryManager,
+                    ),
                   IconButton(
-                    icon: Icon(_isGridView ? Icons.list : Icons.grid_view, color: Colors.white),
+                    icon: Icon(
+                      _isGridView ? Icons.list : Icons.grid_view,
+                      color: Colors.white,
+                    ),
                     onPressed: () => setState(() => _isGridView = !_isGridView),
                   ),
                   PopupMenuButton<String>(
@@ -362,13 +442,25 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                       if (val == 'All Products') _selectedCategory = null;
                     }),
                     itemBuilder: (ctx) => [
-                      const PopupMenuItem(value: 'Category', child: Text('By Category')),
-                      const PopupMenuItem(value: 'Alphabetical', child: Text('By Alphabet')),
-                      const PopupMenuItem(value: 'Distributor', child: Text('By Distributor')),
-                      const PopupMenuItem(value: 'All Products', child: Text('All Products')),
+                      const PopupMenuItem(
+                        value: 'Category',
+                        child: Text('By Category'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'Alphabetical',
+                        child: Text('By Alphabet'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'Distributor',
+                        child: Text('By Distributor'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'All Products',
+                        child: Text('All Products'),
+                      ),
                     ],
-                  )
-                ]
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -381,7 +473,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   fillColor: Colors.grey[100],
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
@@ -389,8 +484,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             if (_selectedCategory != null) _drillDownHeader(),
             Expanded(
               child: showProducts
-                ? (effectiveIsGridView ? _buildGridView(productsToDisplay, isManagement) : _buildListView(productsToDisplay, isManagement))
-                : (effectiveIsGridView ? _buildGroupsViewGrid(groups) : _buildGroupsViewList(groups)),
+                  ? (effectiveIsGridView
+                        ? _buildGridView(productsToDisplay, isManagement)
+                        : _buildListView(productsToDisplay, isManagement))
+                  : (effectiveIsGridView
+                        ? _buildGroupsViewGrid(groups)
+                        : _buildGroupsViewList(groups)),
             ),
           ],
         );
@@ -415,9 +514,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
 
   IconData _getGroupIcon() {
     switch (_sortOption) {
-      case 'Alphabetical': return Icons.sort_by_alpha;
-      case 'Distributor': return Icons.local_shipping_outlined;
-      default: return Icons.category_outlined;
+      case 'Alphabetical':
+        return Icons.sort_by_alpha;
+      case 'Distributor':
+        return Icons.local_shipping_outlined;
+      default:
+        return Icons.category_outlined;
     }
   }
 
@@ -425,7 +527,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     return GridView.builder(
       padding: const EdgeInsets.all(16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, crossAxisSpacing: 15, mainAxisSpacing: 15, childAspectRatio: 1.1,
+        crossAxisCount: 2,
+        crossAxisSpacing: 15,
+        mainAxisSpacing: 15,
+        childAspectRatio: 1.1,
       ),
       itemCount: groups.keys.length,
       itemBuilder: (context, index) {
@@ -433,7 +538,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         int count = groups[groupName]!.length;
 
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance.collection('categories').doc(groupName).snapshots(),
+          stream: FirebaseFirestore.instance
+              .collection('categories')
+              .doc(groupName)
+              .snapshots(),
           builder: (ctx, catSnap) {
             Color catColor = Colors.orange;
             if (catSnap.hasData && catSnap.data!.exists) {
@@ -446,7 +554,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               child: Card(
                 elevation: 2,
                 color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: BorderSide(color: Colors.grey.shade200)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  side: BorderSide(color: Colors.grey.shade200),
+                ),
                 child: Stack(
                   children: [
                     Center(
@@ -455,24 +566,48 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                         children: [
                           Icon(_getGroupIcon(), size: 40, color: catColor),
                           const SizedBox(height: 10),
-                          Text(groupName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16), textAlign: TextAlign.center),
-                          Text("$count Products", style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                          Text(
+                            groupName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            "$count Products",
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     if (_currentPage == 3 && _sortOption == 'Category')
                       Positioned(
-                        bottom: 8, right: 8,
+                        bottom: 8,
+                        right: 8,
                         child: InkWell(
                           onTap: () => _pickCategoryColor(groupName, catColor),
-                          child: Container(width: 20, height: 20, decoration: BoxDecoration(color: catColor, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2))),
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: catColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                          ),
                         ),
-                      )
+                      ),
                   ],
                 ),
               ),
             );
-          }
+          },
         );
       },
     );
@@ -487,7 +622,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         int count = groups[groupName]!.length;
         return ListTile(
           leading: Icon(_getGroupIcon(), color: Colors.orange),
-          title: Text(groupName, style: const TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(
+            groupName,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           subtitle: Text("$count Products"),
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: () => setState(() => _selectedCategory = groupName),
@@ -501,14 +641,27 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Row(
         children: [
-          IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _selectedCategory = null)),
-          Text(_selectedCategory!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => setState(() => _selectedCategory = null),
+          ),
+          Expanded(
+            child: Text(
+              _selectedCategory!,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildListView(List<QueryDocumentSnapshot> products, bool isManagement) {
+  Widget _buildListView(
+    List<QueryDocumentSnapshot> products,
+    bool isManagement,
+  ) {
     // Map letters to indices for scroller
     Map<String, int> alphabetMap = {};
     for (int i = 0; i < products.length; i++) {
@@ -516,7 +669,8 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       String name = (data['name'] ?? '').toUpperCase();
       if (name.isNotEmpty) {
         String firstLetter = name[0];
-        if (RegExp(r'[A-Z]').hasMatch(firstLetter) && !alphabetMap.containsKey(firstLetter)) {
+        if (RegExp(r'[A-Z]').hasMatch(firstLetter) &&
+            !alphabetMap.containsKey(firstLetter)) {
           alphabetMap[firstLetter] = i;
         }
       }
@@ -534,7 +688,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               final docId = doc.id;
 
               return ListTile(
-                leading: isManagement 
+                leading: isManagement
                     ? Checkbox(
                         value: _selectedProductIds.contains(docId),
                         onChanged: (val) {
@@ -550,8 +704,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                     : _productImage(data['imageUrl'], size: 50),
                 title: Text(data['name'] ?? 'N/A'),
                 subtitle: Text("Stock: ${data['quantity']}"),
-                trailing: Text("₱${data['sellingPrice']}",
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                trailing: Text(
+                  "₱${data['sellingPrice']}",
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 onTap: () => _showProductDetailsPopup(docId, data),
               );
             },
@@ -569,7 +725,8 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                   onTap: () {
                     if (hasData) {
                       _listScrollController.animateTo(
-                        alphabetMap[letter]! * 72.0, // approx height of ListTile
+                        alphabetMap[letter]! *
+                            72.0, // approx height of ListTile
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeIn,
                       );
@@ -595,88 +752,162 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     );
   }
 
-  Widget _buildGridView(List<QueryDocumentSnapshot> products, bool isManagement) {
+  Widget _buildGridView(
+    List<QueryDocumentSnapshot> products,
+    bool isManagement,
+  ) {
     return GridView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 0.8,
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        // Make tiles taller so product images have more vertical room
+        childAspectRatio: 0.65,
       ),
       itemCount: products.length,
       itemBuilder: (context, index) {
-              final data = products[index].data() as Map<String, dynamic>;
-              final docId = products[index].id;
-              int qty = data['quantity'] ?? 0;
-              int min = data['minStock'] ?? 5;
-              
-              String status = "Normal";
-              Color statusColor = Colors.orange;
-              if (qty <= min) { status = "Low"; statusColor = Colors.red; }
-              else if (qty > min * 2) { status = "High"; statusColor = Colors.green; }
+        final data = products[index].data() as Map<String, dynamic>;
+        final docId = products[index].id;
+        int qty = data['quantity'] ?? 0;
+        int min = data['minStock'] ?? 5;
 
-              return InkWell(
-                onTap: () => _showProductDetailsPopup(docId, data),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        String status = "Normal";
+        Color statusColor = Colors.orange;
+        if (qty <= min) {
+          status = "Low";
+          statusColor = Colors.red;
+        } else if (qty > min * 2) {
+          status = "High";
+          statusColor = Colors.green;
+        }
+
+        return InkWell(
+          onTap: () => _showProductDetailsPopup(docId, data),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Stack(
                       children: [
-                        Expanded(
-                          child: Stack(
-                            children: [
-                              Center(child: _productImage(data['imageUrl'])),
-                              if (isManagement)
-                                Positioned(
-                                  top: 0, right: 0,
-                                  child: Checkbox(
-                                    value: _selectedProductIds.contains(docId),
-                                    onChanged: (val) {
-                                      setState(() {
-                                        if (val == true) {
-                                          _selectedProductIds.add(docId);
-                                        } else {
-                                          _selectedProductIds.remove(docId);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                ),
-                            ],
+                        Center(child: _productImage(data['imageUrl'])),
+                        if (isManagement)
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: Checkbox(
+                              value: _selectedProductIds.contains(docId),
+                              onChanged: (val) {
+                                setState(() {
+                                  if (val == true) {
+                                    _selectedProductIds.add(docId);
+                                  } else {
+                                    _selectedProductIds.remove(docId);
+                                  }
+                                });
+                              },
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(data['name'] ?? 'N/A', style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        const Spacer(),
-                        Text("Stock: $qty", style: const TextStyle(fontSize: 13)),
-                        Text("₱${data['sellingPrice']}", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.deepOrange)),
-                        const SizedBox(height: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: statusColor.withAlpha(40), borderRadius: BorderRadius.circular(5)),
-                          child: Text(status, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold)),
-                        ),
                       ],
                     ),
                   ),
-                ),
-              );
-            },
+                  const SizedBox(height: 6),
+                  Text(
+                    data['name'] ?? 'N/A',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Text("Stock: $qty", style: const TextStyle(fontSize: 13)),
+                  Text(
+                    "₱${data['sellingPrice']}",
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.deepOrange,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withAlpha(40),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      status,
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _productImage(String? url, {double size = 80}) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
+  Widget _productImage(String? url, {double? size}) {
+    final borderRadius = BorderRadius.circular(8);
+
+    if (url == null) {
+      final iconSize = size != null ? size * 0.6 : 48.0;
+      return Icon(
+        Icons.inventory_2_outlined,
+        color: Colors.grey,
+        size: iconSize,
+      );
+    }
+
+    // If a fixed size is requested, preserve existing behavior (use cover to fill the box)
+    if (size != null) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(borderRadius: borderRadius),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: Image.network(
+            url,
+            fit: BoxFit.cover,
+            errorBuilder: (c, e, s) => const Icon(Icons.image_not_supported),
+          ),
+        ),
+      );
+    }
+
+    // No fixed size requested: size to the incoming constraints and
+    // show the full image using BoxFit.contain so it's not cropped.
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final w = constraints.maxWidth.isFinite ? constraints.maxWidth : null;
+          final h = constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : null;
+          return Image.network(
+            url,
+            width: w,
+            height: h,
+            fit: BoxFit.contain,
+            errorBuilder: (c, e, s) => const Icon(Icons.image_not_supported),
+          );
+        },
       ),
-      child: url != null
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.network(url, fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.image_not_supported)),
-          )
-        : Icon(Icons.inventory_2_outlined, color: Colors.grey, size: size * 0.6),
     );
   }
 
@@ -689,7 +920,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           return const Center(child: CircularProgressIndicator());
         }
         final products = snapshot.data?.docs ?? [];
-        
+
         int totalItems = products.length;
         int lowStock = 0;
         double stockValue = 0;
@@ -698,8 +929,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           final data = doc.data() as Map<String, dynamic>;
           int qty = data['quantity'] ?? 0;
           int min = data['minStock'] ?? 5;
-          double price = (data['costPrice'] ?? 0).toDouble(); // Use costPrice for inventory valuation
-          
+          double price = (data['costPrice'] ?? 0)
+              .toDouble(); // Use costPrice for inventory valuation
+
           if (qty < min) lowStock++;
           stockValue += (qty * price);
         }
@@ -711,31 +943,64 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             if (salesSnapshot.hasData) {
               for (var doc in salesSnapshot.data!.docs) {
                 final sale = doc.data() as Map<String, dynamic>;
-                totalSalesRevenue += (sale['unitsSold'] ?? 0) * (sale['sellingPrice'] ?? 0.0);
+                totalSalesRevenue +=
+                    (sale['unitsSold'] ?? 0) * (sale['sellingPrice'] ?? 0.0);
               }
             }
 
-            return Padding(
+            return SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  _headerBanner("Dashboard Overview", "Monitor Store's Inventory"),
+                  _headerBanner(
+                    "Dashboard Overview",
+                    "Monitor Store's Inventory",
+                  ),
                   const SizedBox(height: 20),
-                  const Align(alignment: Alignment.centerLeft, child: Text("Key Metrics", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      children: [
-                        _metricCard("Total Products", "$totalItems", "Items in catalog", Colors.orange),
-                        _metricCard("Low Stock Items", "$lowStock", "Needs restocking", Colors.red),
-                        _metricCard("Total Sales", "₱ ${totalSalesRevenue.toStringAsFixed(0)}", "Total Revenue", Colors.blue),
-                        _metricCard("Stock Value", "₱ ${stockValue.toStringAsFixed(0)}", "Inventory value", Colors.green),
-                      ],
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "Key Metrics",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  )
+                  ),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    children: [
+                      _metricCard(
+                        "Total Products",
+                        "$totalItems",
+                        "Items in catalog",
+                        Colors.orange,
+                      ),
+                      _metricCard(
+                        "Low Stock Items",
+                        "$lowStock",
+                        "Needs restocking",
+                        Colors.red,
+                      ),
+                      _metricCard(
+                        "Total Sales",
+                        "₱ ${totalSalesRevenue.toStringAsFixed(0)}",
+                        "Total Revenue",
+                        Colors.blue,
+                      ),
+                      _metricCard(
+                        "Stock Value",
+                        "₱ ${stockValue.toStringAsFixed(0)}",
+                        "Inventory value",
+                        Colors.green,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             );
@@ -752,21 +1017,27 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       child: Column(
         children: [
           _headerBanner(
-            "Add Product", 
+            "Add Product",
             "Enter New Details",
             actions: [
               IconButton(
-                icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 28),
+                icon: const Icon(
+                  Icons.qr_code_scanner,
+                  color: Colors.white,
+                  size: 28,
+                ),
                 onPressed: _openScanner,
                 tooltip: "Scan Barcode",
-              )
-            ]
+              ),
+            ],
           ),
           const SizedBox(height: 20),
-          
+
           // Helper to get suggestions from Firestore
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('products').snapshots(),
+            stream: FirebaseFirestore.instance
+                .collection('products')
+                .snapshots(),
             builder: (context, snapshot) {
               List<String> categories = [];
               List<String> distributors = [];
@@ -774,7 +1045,8 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                 for (var doc in snapshot.data!.docs) {
                   final d = doc.data() as Map<String, dynamic>;
                   if (d['category'] != null) categories.add(d['category']);
-                  if (d['distributor'] != null) distributors.add(d['distributor']);
+                  if (d['distributor'] != null)
+                    distributors.add(d['distributor']);
                 }
               }
 
@@ -796,16 +1068,26 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                             child: Image.network(
                               _imageUrlController.text,
                               fit: BoxFit.cover,
-                              errorBuilder: (ctx, err, stack) => const Icon(Icons.broken_image, size: 50),
+                              errorBuilder: (ctx, err, stack) =>
+                                  const Icon(Icons.broken_image, size: 50),
                             ),
                           ),
                         ),
                       ),
-                    _buildTextField("Product Name *", "Enter Name", controller: _nameController),
+                    _buildTextField(
+                      "Product Name *",
+                      "Enter Name",
+                      controller: _nameController,
+                    ),
                     const SizedBox(height: 10),
-                    const Text("Category *", style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      "Category *",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     Autocomplete<String>(
-                      optionsBuilder: (v) => categories.toSet().where((c) => c.toLowerCase().contains(v.text.toLowerCase())),
+                      optionsBuilder: (v) => categories.toSet().where(
+                        (c) => c.toLowerCase().contains(v.text.toLowerCase()),
+                      ),
                       onSelected: (s) => _categoryController.text = s,
                       fieldViewBuilder: (ctx, ctrl, focus, onSubmitted) {
                         // Ensure the field reflects the controller's current value
@@ -813,36 +1095,81 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                           ctrl.text = _categoryController.text;
                         }
                         return TextField(
-                          controller: ctrl, 
-                          focusNode: focus, 
+                          controller: ctrl,
+                          focusNode: focus,
                           onChanged: (v) => _categoryController.text = v,
-                          decoration: InputDecoration(hintText: "Search/Enter Category", filled: true, fillColor: Colors.grey[50], border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))));
+                          decoration: InputDecoration(
+                            hintText: "Search/Enter Category",
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(height: 10),
-                    const Text("Distributor", style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      "Distributor",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     Autocomplete<String>(
-                      optionsBuilder: (v) => distributors.toSet().where((d) => d.toLowerCase().contains(v.text.toLowerCase())),
+                      optionsBuilder: (v) => distributors.toSet().where(
+                        (d) => d.toLowerCase().contains(v.text.toLowerCase()),
+                      ),
                       onSelected: (s) => _distributorController.text = s,
                       fieldViewBuilder: (ctx, ctrl, focus, onSubmitted) {
                         if (ctrl.text != _distributorController.text) {
                           ctrl.text = _distributorController.text;
                         }
                         return TextField(
-                          controller: ctrl, 
-                          focusNode: focus, 
+                          controller: ctrl,
+                          focusNode: focus,
                           onChanged: (v) => _distributorController.text = v,
-                          decoration: InputDecoration(hintText: "Enter Distributor", filled: true, fillColor: Colors.grey[50], border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))));
+                          decoration: InputDecoration(
+                            hintText: "Enter Distributor",
+                            filled: true,
+                            fillColor: Colors.grey[50],
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(height: 10),
-                    _buildTextField("Image URL", "Auto-filled on scan", controller: _imageUrlController),
+                    _buildTextField(
+                      "Image URL",
+                      "Auto-filled on scan",
+                      controller: _imageUrlController,
+                    ),
                   ]),
                   _buildFormSection("Pricing & Stock", [
-                    _buildTextField("Cost Price *", "0.00", controller: _costPriceController, keyboardType: TextInputType.number),
-                    _buildTextField("Selling Price *", "0.00", controller: _sellingPriceController, keyboardType: TextInputType.number),
-                    _buildTextField("Stock Quantity *", "0", controller: _quantityController, keyboardType: TextInputType.number),
-                    _buildTextField("Min Stock *", "5", controller: _minStockController, keyboardType: TextInputType.number),
+                    _buildTextField(
+                      "Cost Price *",
+                      "0.00",
+                      controller: _costPriceController,
+                      keyboardType: TextInputType.number,
+                    ),
+                    _buildTextField(
+                      "Selling Price *",
+                      "0.00",
+                      controller: _sellingPriceController,
+                      keyboardType: TextInputType.number,
+                    ),
+                    _buildTextField(
+                      "Stock Quantity *",
+                      "0",
+                      controller: _quantityController,
+                      keyboardType: TextInputType.number,
+                    ),
+                    _buildTextField(
+                      "Min Stock *",
+                      "5",
+                      controller: _minStockController,
+                      keyboardType: TextInputType.number,
+                    ),
                   ]),
                 ],
               );
@@ -855,12 +1182,17 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: _isSavingProduct ? null : _saveProduct,
               child: _isSavingProduct
-                ? const CircularProgressIndicator(color: Colors.white)
-                : const Text("Save Product", style: TextStyle(color: Colors.white, fontSize: 22)),
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text(
+                      "Save Product",
+                      style: TextStyle(color: Colors.white, fontSize: 22),
+                    ),
             ),
           ),
         ],
@@ -870,7 +1202,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
 
   void _openScanner() {
     if (!Platform.isAndroid && !Platform.isIOS) {
-      _showNotification("Scanner is only supported on Android and iOS devices.");
+      _showNotification(
+        "Scanner is only supported on Android and iOS devices.",
+      );
       return;
     }
 
@@ -883,7 +1217,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           children: [
             AppBar(
               title: const Text("Scan Product Barcode"),
-              leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(ctx),
+              ),
             ),
             Expanded(
               child: MobileScanner(
@@ -892,12 +1229,22 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.error_outline, color: Colors.red, size: 60),
+                        const Icon(
+                          Icons.error_outline,
+                          color: Colors.red,
+                          size: 60,
+                        ),
                         const SizedBox(height: 10),
-                        Text("Scanner Error: ${error.errorCode.name}", style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          "Scanner Error: ${error.errorCode.name}",
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                         const Padding(
                           padding: EdgeInsets.all(16.0),
-                          child: Text("Ensure camera permissions are granted and you are using a real device.", textAlign: TextAlign.center),
+                          child: Text(
+                            "Ensure camera permissions are granted and you are using a real device.",
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ],
                     ),
@@ -917,8 +1264,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             ),
             const Padding(
               padding: EdgeInsets.all(20.0),
-              child: Text("Align the barcode within the frame to fetch data automatically."),
-            )
+              child: Text(
+                "Align the barcode within the frame to fetch data automatically.",
+              ),
+            ),
           ],
         ),
       ),
@@ -929,28 +1278,82 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     _showNotification("Searching for barcode: $barcode...");
     try {
       // Using Open Food Facts API (supports GTIN/UPC/EAN)
-      final url = Uri.parse('https://world.openfoodfacts.org/api/v0/product/$barcode.json');
+      final url = Uri.parse(
+        'https://world.openfoodfacts.org/api/v0/product/$barcode.json',
+      );
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data['status'] == 1) {
           final product = data['product'];
-          setState(() {
-            _nameController.text = product['product_name'] ?? _nameController.text;
 
-            // Try to map categories
-            if (product['categories_tags'] != null && (product['categories_tags'] as List).isNotEmpty) {
-              String cat = product['categories_tags'][0].toString().replaceAll('en:', '').replaceAll('-', ' ');
-              if (cat.isNotEmpty) {
-                _categoryController.text = cat[0].toUpperCase() + cat.substring(1);
-              }
+          String name = product['product_name'] ?? _nameController.text;
+          String imageUrl =
+              product['image_front_url'] ??
+              product['image_url'] ??
+              _imageUrlController.text;
+          String brands = product['brands'] ?? _distributorController.text;
+          String category = '';
+
+          if (product['categories_tags'] != null &&
+              (product['categories_tags'] as List).isNotEmpty) {
+            String cat = product['categories_tags'][0]
+                .toString()
+                .replaceAll('en:', '')
+                .replaceAll('-', ' ');
+            if (cat.isNotEmpty)
+              category = cat[0].toUpperCase() + cat.substring(1);
+          }
+
+          if (mounted) {
+            setState(() {
+              _nameController.text = name;
+              if (category.isNotEmpty) _categoryController.text = category;
+              _distributorController.text = brands;
+              _imageUrlController.text = imageUrl;
+              _barcodeController.text = barcode;
+            });
+          }
+
+          // Save or update product in Firestore using the barcode to avoid duplicates
+          try {
+            final col = FirebaseFirestore.instance.collection('products');
+            final existing = await col
+                .where('barcode', isEqualTo: barcode)
+                .limit(1)
+                .get();
+
+            final dataToSave = {
+              'name': name,
+              'category': category.isNotEmpty ? category : FieldValue.delete(),
+              'distributor': brands,
+              'imageUrl': imageUrl,
+              'barcode': barcode,
+              'updatedAt': FieldValue.serverTimestamp(),
+            };
+
+            if (existing.docs.isNotEmpty) {
+              await existing.docs.first.reference.set(
+                dataToSave,
+                SetOptions(merge: true),
+              );
+              _showNotification("Product updated in Firestore.");
+            } else {
+              await col.add({
+                ...dataToSave,
+                'costPrice': 0.0,
+                'sellingPrice': 0.0,
+                'quantity': 0,
+                'minStock': 5,
+                'createdAt': FieldValue.serverTimestamp(),
+              });
+              _showNotification("Product saved to Firestore.");
             }
-
-            _distributorController.text = product['brands'] ?? _distributorController.text;
-            _imageUrlController.text = product['image_front_url'] ?? product['image_url'] ?? '';
-          });
-          _showNotification("Product data fetched!");
+          } catch (e) {
+            debugPrint('Firestore save error: $e');
+            _showNotification('Failed to save product to Firestore');
+          }
         } else {
           _showNotification("Product not found in global database.");
         }
@@ -964,7 +1367,8 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   }
 
   Future<void> _saveProduct() async {
-    if (_nameController.text.trim().isEmpty || _categoryController.text.trim().isEmpty) {
+    if (_nameController.text.trim().isEmpty ||
+        _categoryController.text.trim().isEmpty) {
       _showNotification('Product name and category are required.');
       return;
     }
@@ -974,7 +1378,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     });
 
     try {
-      await FirebaseFirestore.instance.collection('products').add({
+      final col = FirebaseFirestore.instance.collection('products');
+      final barcode = _barcodeController.text.trim();
+
+      final dataToSave = {
         'name': _nameController.text.trim(),
         'category': _categoryController.text.trim(),
         'distributor': _distributorController.text.trim(),
@@ -984,7 +1391,25 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         'quantity': int.tryParse(_quantityController.text) ?? 0,
         'minStock': int.tryParse(_minStockController.text) ?? 5,
         'createdAt': FieldValue.serverTimestamp(),
-      });
+      };
+
+      if (barcode.isNotEmpty) {
+        final existing = await col
+            .where('barcode', isEqualTo: barcode)
+            .limit(1)
+            .get();
+        if (existing.docs.isNotEmpty) {
+          // Update existing product with merged fields
+          await existing.docs.first.reference.set({
+            ...dataToSave,
+            'barcode': barcode,
+          }, SetOptions(merge: true));
+        } else {
+          await col.add({...dataToSave, 'barcode': barcode});
+        }
+      } else {
+        await col.add(dataToSave);
+      }
 
       if (!mounted) return;
 
@@ -996,6 +1421,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       _quantityController.clear();
       _minStockController.clear();
       _imageUrlController.clear();
+      _barcodeController.clear();
 
       if (!mounted) return;
 
@@ -1003,7 +1429,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       _navigateTo(4); // Navigate to Dashboard to see changes
     } catch (e) {
       debugPrint("Error saving product: $e");
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
     } finally {
       if (mounted) {
         setState(() {
@@ -1032,7 +1460,8 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             inventoryValue += (qty * (data['costPrice'] ?? 0.0));
             if (qty == 0) {
               outOfStock++;
-            } else if (qty < min) lowStock++;
+            } else if (qty < min)
+              lowStock++;
           }
         }
 
@@ -1044,10 +1473,17 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               const SizedBox(height: 20),
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: Column(
                   children: [
-                    _reportHeader("Inventory Summary", "Live stock evaluation", Icons.inventory_2_outlined),
+                    _reportHeader(
+                      "Inventory Summary",
+                      "Live stock evaluation",
+                      Icons.inventory_2_outlined,
+                    ),
                     const SizedBox(height: 10),
                     _buildReportTable([
                       ['Total Catalog', '$totalItems Items'],
@@ -1061,20 +1497,353 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                       width: double.infinity,
                       height: 55,
                       child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFA9866), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFA9866),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                         onPressed: () => _navigateTo(2),
                         icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        label: const Text("Back to Home Page", style: TextStyle(color: Colors.white, fontSize: 18)),
+                        label: const Text(
+                          "Back to Home Page",
+                          style: TextStyle(color: Colors.white, fontSize: 18),
+                        ),
                       ),
-                    )
+                    ),
                   ],
                 ),
               ),
             ],
           ),
         );
-      }
+      },
     );
+  }
+
+  // --- SELL PRODUCTS SCREEN ---
+  Widget _buildSellProductsScreen() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: _headerBanner(
+            _isRestockMode ? "Restock Products" : "Sell Products",
+            _isRestockMode
+                ? "Scan barcode or search to restock items"
+                : "Scan barcode or search to sell items",
+          ),
+        ),
+        // Mode toggle: Sell / Restock
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => setState(() => _isRestockMode = false),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _isRestockMode
+                        ? Colors.grey.shade300
+                        : Colors.orange,
+                  ),
+                  child: const Text('Sell'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => setState(() => _isRestockMode = true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _isRestockMode
+                        ? Colors.green
+                        : Colors.grey.shade300,
+                  ),
+                  child: const Text('Restock'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                children: [
+                  Container(
+                    height: 320,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                    child: MobileScanner(
+                      onDetect: (capture) async {
+                        final List<Barcode> barcodes = capture.barcodes;
+                        if (barcodes.isNotEmpty) {
+                          final String? code = barcodes.first.rawValue;
+                          if (code != null) {
+                            setState(() {
+                              _latestScannedBarcode = code;
+                              _latestScannedProduct = null;
+                              _latestScannedDocId = null;
+                            });
+
+                            // Find product by barcode
+                            final col = FirebaseFirestore.instance.collection(
+                              'products',
+                            );
+                            final res = await col
+                                .where('barcode', isEqualTo: code)
+                                .limit(1)
+                                .get();
+                            if (res.docs.isNotEmpty) {
+                              final doc = res.docs.first;
+                              setState(() {
+                                _latestScannedDocId = doc.id;
+                                _latestScannedProduct = doc.data();
+                                if (_isRestockMode) {
+                                  _restockQty = 1;
+                                } else {
+                                  _sellQty = 1; // default quantity
+                                }
+                              });
+                              _showNotification(
+                                'Found product: ${_latestScannedProduct?['name'] ?? 'Unknown'}',
+                              );
+                              // (auto-sell removed) user must confirm quantity and press Sell
+                            } else {
+                              _showNotification(
+                                'No product found for barcode $code',
+                              );
+                            }
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_latestScannedBarcode != null)
+                    Text('Scanned: $_latestScannedBarcode'),
+                  const SizedBox(height: 12),
+                  if (_latestScannedProduct != null &&
+                      _latestScannedDocId != null)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _latestScannedProduct!['name'] ?? 'Unnamed',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Price: ₱${(_latestScannedProduct!['sellingPrice'] ?? 0).toString()}',
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Stock: ${_latestScannedProduct!['quantity'] ?? 0}',
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  iconSize: 28,
+                                  onPressed: _isProcessingSale
+                                      ? null
+                                      : () => setState(() {
+                                          if (_isRestockMode) {
+                                            if (_restockQty > 1)
+                                              _restockQty -= 1;
+                                          } else {
+                                            if (_sellQty > 1) _sellQty -= 1;
+                                          }
+                                        }),
+                                  icon: const Icon(Icons.remove_circle_outline),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  width: 48,
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                    horizontal: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: Colors.grey.shade300,
+                                    ),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    (_isRestockMode ? _restockQty : _sellQty)
+                                        .toString(),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  iconSize: 28,
+                                  onPressed: _isProcessingSale
+                                      ? null
+                                      : () => setState(() {
+                                          if (_isRestockMode) {
+                                            _restockQty += 1;
+                                          } else {
+                                            _sellQty += 1;
+                                          }
+                                        }),
+                                  icon: const Icon(Icons.add_circle_outline),
+                                ),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  fit: FlexFit.tight,
+                                  child: FilledButton.icon(
+                                    onPressed: _isProcessingSale
+                                        ? null
+                                        : () => _isRestockMode
+                                              ? _restockScannedProduct(
+                                                  _restockQty,
+                                                )
+                                              : _sellScannedProduct(_sellQty),
+                                    icon: Icon(
+                                      _isRestockMode
+                                          ? Icons.add
+                                          : Icons.remove_shopping_cart,
+                                    ),
+                                    label: Text(
+                                      _isRestockMode
+                                          ? 'Restock ${_restockQty}'
+                                          : 'Sell ${_sellQty}',
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: _isRestockMode
+                                          ? Colors.green
+                                          : Colors.red,
+                                      minimumSize: const Size(0, 48),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                        horizontal: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _sellScannedProduct(int qtyToSell) async {
+    if (_latestScannedDocId == null || _latestScannedProduct == null) return;
+    if (_isProcessingSale) return;
+    setState(() => _isProcessingSale = true);
+
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('products')
+          .doc(_latestScannedDocId);
+      final snapshot = await docRef.get();
+      if (!snapshot.exists) {
+        _showNotification('Product no longer exists.');
+        return;
+      }
+      final data = snapshot.data() as Map<String, dynamic>;
+      int currentQty = data['quantity'] ?? 0;
+      int newQty = currentQty - qtyToSell;
+      if (newQty < 0) newQty = 0;
+
+      // Record sale
+      await FirebaseFirestore.instance.collection('sales').add({
+        'productId': _latestScannedDocId,
+        'productName': data['name'] ?? '',
+        'unitsSold': qtyToSell,
+        'sellingPrice': data['sellingPrice'] ?? 0.0,
+        'costPrice': data['costPrice'] ?? 0.0,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      await docRef.update({'quantity': newQty});
+      setState(() {
+        _latestScannedProduct = {...data, 'quantity': newQty};
+        _sellQty = 1;
+      });
+      _showNotification('Sold $qtyToSell units. New stock: $newQty');
+    } catch (e) {
+      debugPrint('Sell error: $e');
+      _showNotification('Failed to record sale.');
+    } finally {
+      setState(() => _isProcessingSale = false);
+    }
+  }
+
+  Future<void> _restockScannedProduct(int qtyToAdd) async {
+    if (_latestScannedDocId == null || _latestScannedProduct == null) return;
+    if (_isProcessingSale) return;
+    setState(() => _isProcessingSale = true);
+
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('products')
+          .doc(_latestScannedDocId);
+      final snapshot = await docRef.get();
+      if (!snapshot.exists) {
+        _showNotification('Product no longer exists.');
+        return;
+      }
+      final data = snapshot.data() as Map<String, dynamic>;
+      int currentQty = data['quantity'] ?? 0;
+      int newQty = currentQty + qtyToAdd;
+
+      // Record restock
+      await FirebaseFirestore.instance.collection('restocks').add({
+        'productId': _latestScannedDocId,
+        'productName': data['name'] ?? '',
+        'unitsAdded': qtyToAdd,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      await docRef.update({'quantity': newQty});
+      setState(() {
+        _latestScannedProduct = {...data, 'quantity': newQty};
+        _restockQty = 1;
+      });
+      _showNotification('Restocked $qtyToAdd units. New stock: $newQty');
+    } catch (e) {
+      debugPrint('Restock error: $e');
+      _showNotification('Failed to restock product.');
+    } finally {
+      setState(() => _isProcessingSale = false);
+    }
   }
 
   // --- UI HELPER METHODS ---
@@ -1083,8 +1852,8 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     showDialog(
       context: context,
       builder: (ctx) => _ProductDetailsPopup(
-        docId: docId, 
-        data: data, 
+        docId: docId,
+        data: data,
         onNotify: _showNotification,
         onEdit: (id, d) => _showEditProductPopup(id, d),
       ),
@@ -1102,14 +1871,17 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     );
   }
 
-    Widget _reportHeader(String title, String sub, IconData icon) {
+  Widget _reportHeader(String title, String sub, IconData icon) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Column(
-          crossAxisAlignment: CrossAxisAlignment.start, 
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             Text(sub, style: const TextStyle(color: Colors.grey, fontSize: 12)),
           ],
         ),
@@ -1130,7 +1902,11 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           List<String> row = entry.value;
           return Container(
             decoration: BoxDecoration(
-              border: Border(bottom: index == data.length - 1 ? BorderSide.none : BorderSide(color: Colors.grey.shade400)),
+              border: Border(
+                bottom: index == data.length - 1
+                    ? BorderSide.none
+                    : BorderSide(color: Colors.grey.shade400),
+              ),
             ),
             child: Row(
               children: [
@@ -1165,7 +1941,14 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         children: [
           const Icon(Icons.storefront, color: Colors.black),
           const SizedBox(width: 12),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF6D2E), fontSize: 24)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFFF6D2E),
+              fontSize: 24,
+            ),
+          ),
         ],
       ),
       backgroundColor: Colors.white,
@@ -1179,11 +1962,23 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       child: Column(
         children: [
           const SizedBox(height: 60),
-          const Center(child: Icon(Icons.storefront, size: 80, color: Color(0xFFFF6D2E))),
-          const Center(child: Text("SariTrack", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6D2E)))),
+          const Center(
+            child: Icon(Icons.storefront, size: 80, color: Color(0xFFFF6D2E)),
+          ),
+          const Center(
+            child: Text(
+              "SariTrack",
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFFF6D2E),
+              ),
+            ),
+          ),
           const SizedBox(height: 30),
           _sidebarItem(Icons.home_outlined, "Home", 2),
           _sidebarItem(Icons.inventory_2_outlined, "Manage Inventory", 3),
+          _sidebarItem(Icons.point_of_sale, "Sell & Restock", 9),
           _sidebarItem(Icons.analytics_outlined, "Dashboard", 4),
           _sidebarItem(Icons.add_box_outlined, "Add Product", 5),
           _sidebarItem(Icons.assessment_outlined, "Reports", 6),
@@ -1195,15 +1990,20 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFFF6D2E),
                 minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: () async {
                 await FirebaseAuth.instance.signOut();
                 _navigateTo(1);
               },
-              child: const Text("Sign Out", style: TextStyle(color: Colors.white)),
+              child: const Text(
+                "Sign Out",
+                style: TextStyle(color: Colors.white),
+              ),
             ),
-          )
+          ),
         ],
       ),
     );
@@ -1213,7 +2013,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     bool isSelected = _currentPage == index;
     return ListTile(
       leading: Icon(icon, color: isSelected ? Colors.orange : Colors.black54),
-      title: Text(title, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
       tileColor: isSelected ? Colors.orange.withAlpha(25) : null,
       onTap: () {
         Navigator.pop(context);
@@ -1227,7 +2032,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFF8A50), Color(0xFFFFD180)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+        ),
         borderRadius: BorderRadius.circular(15),
       ),
       child: Column(
@@ -1236,11 +2043,22 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+              Flexible(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               if (actions != null) Row(children: actions),
             ],
           ),
-          if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: Colors.white70)),
+          if (sub.isNotEmpty)
+            Text(sub, style: const TextStyle(color: Colors.white70)),
         ],
       ),
     );
@@ -1254,7 +2072,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(title, style: const TextStyle(color: Colors.black54)),
-            Text(val, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            Text(
+              val,
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
             Text(sub, style: TextStyle(color: color, fontSize: 10)),
           ],
         ),
@@ -1267,14 +2088,27 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 20),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         const Divider(),
-        ...fields.map((f) => Padding(padding: const EdgeInsets.only(bottom: 10), child: f)),
+        ...fields.map(
+          (f) => Padding(padding: const EdgeInsets.only(bottom: 10), child: f),
+        ),
       ],
     );
   }
 
-  Widget _buildTextField(String label, String hint, {bool isPassword = false, TextEditingController? controller, TextInputType? keyboardType, bool? obscureText, VoidCallback? onToggleVisibility}) {
+  Widget _buildTextField(
+    String label,
+    String hint, {
+    bool isPassword = false,
+    TextEditingController? controller,
+    TextInputType? keyboardType,
+    bool? obscureText,
+    VoidCallback? onToggleVisibility,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1286,19 +2120,24 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           keyboardType: keyboardType,
           decoration: InputDecoration(
             hintText: hint,
-            suffixIcon: isPassword 
+            suffixIcon: isPassword
                 ? IconButton(
                     icon: Icon(
-                      (obscureText ?? true) ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      (obscureText ?? true)
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       color: Colors.grey,
                     ),
                     onPressed: onToggleVisibility,
-                  ) 
+                  )
                 : null,
             filled: true,
             fillColor: Colors.grey[50],
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), // Ensures the icon is vertically centered
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 15,
+            ), // Ensures the icon is vertically centered
           ),
         ),
       ],
@@ -1312,14 +2151,23 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         Container(
           height: 200,
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [Color(0xFFFF8A50), Color(0xFFFFD180)]),
+            gradient: LinearGradient(
+              colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+            ),
           ),
           child: const Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.person_add_alt_1, size: 40, color: Colors.black87),
-                Text('Create Account', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                Text(
+                  'Create Account',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1327,27 +2175,42 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         Align(
           alignment: Alignment.bottomCenter,
           child: Container(
-            height: MediaQuery.of(context).size.height * 0.78,
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.of(context).size.height * 0.78,
+            ),
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.only(topLeft: Radius.circular(100), topRight: Radius.circular(100)),
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(100),
+                topRight: Radius.circular(100),
+              ),
             ),
             padding: const EdgeInsets.all(30),
             child: SingleChildScrollView(
               child: Column(
                 children: [
                   const SizedBox(height: 20),
-                  _buildTextField("Full Name", "Enter your full name", controller: _signUpNameController),
-                  const SizedBox(height: 15),
-                  _buildTextField("Email Address", "Enter your email", controller: _signUpEmailController),
+                  _buildTextField(
+                    "Full Name",
+                    "Enter your full name",
+                    controller: _signUpNameController,
+                  ),
                   const SizedBox(height: 15),
                   _buildTextField(
-                    "Password", 
-                    "Create a password", 
-                    isPassword: true, 
+                    "Email Address",
+                    "Enter your email",
+                    controller: _signUpEmailController,
+                  ),
+                  const SizedBox(height: 15),
+                  _buildTextField(
+                    "Password",
+                    "Create a password",
+                    isPassword: true,
                     controller: _signUpPasswordController,
                     obscureText: _obscureSignUpPassword,
-                    onToggleVisibility: () => setState(() => _obscureSignUpPassword = !_obscureSignUpPassword),
+                    onToggleVisibility: () => setState(
+                      () => _obscureSignUpPassword = !_obscureSignUpPassword,
+                    ),
                   ),
                   const SizedBox(height: 40),
                   SizedBox(
@@ -1356,42 +2219,58 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFFF6D2E),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                       onPressed: _createAccount,
-                      child: const Text("Sign Up", style: TextStyle(fontSize: 22, color: Colors.white)),
+                      child: const Text(
+                        "Sign Up",
+                        style: TextStyle(fontSize: 22, color: Colors.white),
+                      ),
                     ),
                   ),
                   TextButton(
                     onPressed: () => _navigateTo(1),
-                    child: const Text("Already have an account? Sign In", style: TextStyle(color: Colors.orange)),
+                    child: const Text(
+                      "Already have an account? Sign In",
+                      style: TextStyle(color: Colors.orange),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-        )
+        ),
       ],
     );
   }
 
   Future<void> _createAccount() async {
     try {
-      UserCredential userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: _signUpEmailController.text.trim(),
-        password: _signUpPasswordController.text.trim(),
-      );
-      
-      await FirebaseFirestore.instance.collection('users').doc(userCredential.user!.uid).set({
-        'fullName': _signUpNameController.text.trim(),
-        'email': _signUpEmailController.text.trim(),
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      UserCredential userCredential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(
+            email: _signUpEmailController.text.trim(),
+            password: _signUpPasswordController.text.trim(),
+          );
 
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Account Created!")));
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userCredential.user!.uid)
+          .set({
+            'fullName': _signUpNameController.text.trim(),
+            'email': _signUpEmailController.text.trim(),
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Account Created!")));
       _navigateTo(2);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
   }
 
@@ -1399,9 +2278,13 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   Widget _buildProfileScreen() {
     final user = FirebaseAuth.instance.currentUser;
     return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance.collection('users').doc(user?.uid).get(),
+      future: FirebaseFirestore.instance
+          .collection('users')
+          .doc(user?.uid)
+          .get(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done && snapshot.hasData) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            snapshot.hasData) {
           final userData = snapshot.data!.data() as Map<String, dynamic>;
           if (_profileNameController.text.isEmpty) {
             _profileNameController.text = userData['fullName'] ?? '';
@@ -1414,30 +2297,50 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             children: [
               _headerBanner("My Profile", "Manage your account settings"),
               const SizedBox(height: 30),
-              _buildTextField("Full Name", "Update your name", controller: _profileNameController),
+              _buildTextField(
+                "Full Name",
+                "Update your name",
+                controller: _profileNameController,
+              ),
               const SizedBox(height: 20),
               _buildTextField(
-                "New Password", 
-                "Enter new password", 
-                isPassword: true, 
+                "New Password",
+                "Enter new password",
+                isPassword: true,
                 controller: _profilePasswordController,
                 obscureText: _obscureProfilePassword,
-                onToggleVisibility: () => setState(() => _obscureProfilePassword = !_obscureProfilePassword),
+                onToggleVisibility: () => setState(
+                  () => _obscureProfilePassword = !_obscureProfilePassword,
+                ),
               ),
               const SizedBox(height: 40),
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                   onPressed: _updateProfile,
-                  child: const Text("Update Profile", style: TextStyle(color: Colors.white, fontSize: 18)),
+                  child: const Text(
+                    "Update Profile",
+                    style: TextStyle(color: Colors.white, fontSize: 18),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
               TextButton(
                 onPressed: _confirmDeleteAccount,
-                child: const Text("Delete Account", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  "Delete Account",
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1452,9 +2355,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       if (user == null) return;
 
       // Update Name in Firestore
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
-        'fullName': _profileNameController.text.trim(),
-      });
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).update(
+        {'fullName': _profileNameController.text.trim()},
+      );
 
       // Update Password if provided
       if (_profilePasswordController.text.isNotEmpty) {
@@ -1473,16 +2376,24 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text("Delete Account?"),
-        content: const Text("This will permanently remove your data and access. This action cannot be undone."),
+        content: const Text(
+          "This will permanently remove your data and access. This action cannot be undone.",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
           TextButton(
             onPressed: () async {
               try {
                 final user = FirebaseAuth.instance.currentUser;
                 if (user != null) {
                   // Delete from Firestore first
-                  await FirebaseFirestore.instance.collection('users').doc(user.uid).delete();
+                  await FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(user.uid)
+                      .delete();
                   // Delete from Auth
                   await user.delete();
                   Navigator.pop(ctx);
@@ -1491,10 +2402,15 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                 }
               } catch (e) {
                 Navigator.pop(ctx);
-                _showNotification("Action requires recent login. Please re-sign in.");
+                _showNotification(
+                  "Action requires recent login. Please re-sign in.",
+                );
               }
             },
-            child: const Text("Confirm Delete", style: TextStyle(color: Colors.red)),
+            child: const Text(
+              "Confirm Delete",
+              style: TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -1506,21 +2422,31 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text("Delete ${_selectedProductIds.length} Products"),
-        content: const Text("Are you sure you want to delete all selected products?"),
+        content: const Text(
+          "Are you sure you want to delete all selected products?",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
           TextButton(
             onPressed: () async {
               final batch = FirebaseFirestore.instance.batch();
               for (var id in _selectedProductIds) {
-                batch.delete(FirebaseFirestore.instance.collection('products').doc(id));
+                batch.delete(
+                  FirebaseFirestore.instance.collection('products').doc(id),
+                );
               }
               await batch.commit();
               setState(() => _selectedProductIds.clear());
               Navigator.pop(ctx);
               _showNotification("Selected products deleted");
             },
-            child: const Text("Delete All", style: TextStyle(color: Colors.red)),
+            child: const Text(
+              "Delete All",
+              style: TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -1540,15 +2466,52 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       builder: (ctx) => AlertDialog(
         title: Text("Color for $catName"),
         content: Wrap(
-          spacing: 10, runSpacing: 10,
-          children: [Colors.red, Colors.pink, Colors.purple, Colors.deepPurple, Colors.indigo, Colors.blue, Colors.lightBlue, Colors.cyan, Colors.teal, Colors.green, Colors.lightGreen, Colors.lime, Colors.yellow, Colors.amber, Colors.orange, Colors.deepOrange, Colors.brown, Colors.grey, Colors.blueGrey, Colors.black]
-            .map((c) => InkWell(
-              onTap: () async {
-                await FirebaseFirestore.instance.collection('categories').doc(catName).set({'color': c.value}, SetOptions(merge: true));
-                Navigator.pop(ctx);
-              },
-              child: Container(width: 40, height: 40, decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2))),
-            )).toList(),
+          spacing: 10,
+          runSpacing: 10,
+          children:
+              [
+                    Colors.red,
+                    Colors.pink,
+                    Colors.purple,
+                    Colors.deepPurple,
+                    Colors.indigo,
+                    Colors.blue,
+                    Colors.lightBlue,
+                    Colors.cyan,
+                    Colors.teal,
+                    Colors.green,
+                    Colors.lightGreen,
+                    Colors.lime,
+                    Colors.yellow,
+                    Colors.amber,
+                    Colors.orange,
+                    Colors.deepOrange,
+                    Colors.brown,
+                    Colors.grey,
+                    Colors.blueGrey,
+                    Colors.black,
+                  ]
+                  .map(
+                    (c) => InkWell(
+                      onTap: () async {
+                        await FirebaseFirestore.instance
+                            .collection('categories')
+                            .doc(catName)
+                            .set({'color': c.value}, SetOptions(merge: true));
+                        Navigator.pop(ctx);
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
         ),
       ),
     );
@@ -1556,7 +2519,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
 }
 
 // Separate Widget for the Product Detail Dialog to handle its own state/logic
-class _ProductDetailsPopup extends StatelessWidget {
+class _ProductDetailsPopup extends StatefulWidget {
   final String docId;
   final Map<String, dynamic> data;
   final void Function(String) onNotify;
@@ -1569,24 +2532,53 @@ class _ProductDetailsPopup extends StatelessWidget {
     required this.onEdit,
   });
 
-  void _updateStock(int delta) async {
-    int newQty = (data['quantity'] ?? 0) + delta;
-    if (newQty < 0) return;
+  @override
+  State<_ProductDetailsPopup> createState() => _ProductDetailsPopupState();
+}
 
-    if (delta < 0) {
-      // Record the sale in Firestore
-      await FirebaseFirestore.instance.collection('sales').add({
-        'productId': docId,
-        'productName': data['name'],
-        'unitsSold': delta.abs(),
-        'sellingPrice': data['sellingPrice'] ?? 0.0,
-        'costPrice': data['costPrice'] ?? 0.0,
-        'timestamp': FieldValue.serverTimestamp(),
+class _ProductDetailsPopupState extends State<_ProductDetailsPopup> {
+  int _restockQty = 1;
+  bool _isProcessing = false;
+  late int _currentQty;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentQty = widget.data['quantity'] ?? 0;
+  }
+
+  Future<void> _updateStock(int delta) async {
+    final int newQty = (_currentQty + delta) < 0 ? 0 : (_currentQty + delta);
+    setState(() => _isProcessing = true);
+    try {
+      if (delta < 0) {
+        await FirebaseFirestore.instance.collection('sales').add({
+          'productId': widget.docId,
+          'productName': widget.data['name'],
+          'unitsSold': delta.abs(),
+          'sellingPrice': widget.data['sellingPrice'] ?? 0.0,
+          'costPrice': widget.data['costPrice'] ?? 0.0,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
+
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(widget.docId)
+          .update({'quantity': newQty});
+
+      setState(() {
+        _currentQty = newQty;
+        _restockQty = 1;
       });
-    }
 
-    await FirebaseFirestore.instance.collection('products').doc(docId).update({'quantity': newQty});
-    onNotify("Stock updated to $newQty units");
+      widget.onNotify("Stock updated to $newQty units");
+    } catch (e) {
+      debugPrint('Update stock error: $e');
+      widget.onNotify('Failed to update stock.');
+    } finally {
+      setState(() => _isProcessing = false);
+    }
   }
 
   @override
@@ -1599,67 +2591,181 @@ class _ProductDetailsPopup extends StatelessWidget {
           Container(
             width: 300,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Flexible(child: Text(data['name'] ?? 'Details', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+                    Flexible(
+                      child: Text(
+                        widget.data['name'] ?? 'Details',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                     IconButton(
                       icon: const Icon(Icons.edit, color: Colors.orange),
                       onPressed: () {
                         Navigator.pop(context);
-                        onEdit(docId, data);
+                        widget.onEdit(widget.docId, widget.data);
                       },
                     ),
                   ],
                 ),
                 const Divider(),
-                if (data['imageUrl'] != null)
-                  Image.network(data['imageUrl'], height: 100, width: double.infinity, fit: BoxFit.cover)
+                if (widget.data['imageUrl'] != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      widget.data['imageUrl'],
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      errorBuilder: (c, e, s) =>
+                          const Icon(Icons.broken_image, size: 60),
+                    ),
+                  )
                 else
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Icon(Icons.inventory_2_outlined, size: 80, color: Colors.grey),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        size: 80,
+                        color: Colors.grey,
+                      ),
                     ),
                   ),
-                _infoRow("Category", data['category'] ?? '-'),
-                _infoRow("Distributor", data['distributor'] ?? '-'),
-                _infoRow("Price", "₱${data['sellingPrice']}"),
-                _infoRow("Min Stock", "${data['minStock']} units"),
+                _infoRow("Category", widget.data['category'] ?? '-'),
+                _infoRow("Distributor", widget.data['distributor'] ?? '-'),
+                _infoRow("Price", "₱${widget.data['sellingPrice']}"),
+                _infoRow("Min Stock", "${widget.data['minStock']} units"),
                 const SizedBox(height: 15),
-                Text("Current Stock: ${data['quantity']}", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.orange)),
+                Text(
+                  "Current Stock: $_currentQty",
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange,
+                  ),
+                ),
                 const SizedBox(height: 10),
                 TextButton(
-                  onPressed: () async {
-                    await FirebaseFirestore.instance.collection('products').doc(docId).delete();
-                    Navigator.pop(context);
-                    onNotify("Product Deleted");
-                  }, 
-                  child: const Text("Delete Product", style: TextStyle(color: Colors.red))
+                  onPressed: _isProcessing
+                      ? null
+                      : () async {
+                          await FirebaseFirestore.instance
+                              .collection('products')
+                              .doc(widget.docId)
+                              .delete();
+                          Navigator.pop(context);
+                          widget.onNotify("Product Deleted");
+                        },
+                  child: const Text(
+                    "Delete Product",
+                    style: TextStyle(color: Colors.red),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Restock controls: minus, qty display, plus, and Restock button
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: _isProcessing
+                          ? null
+                          : () => setState(() {
+                              if (_restockQty > 1) _restockQty -= 1;
+                            }),
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 48,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _restockQty.toString(),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      iconSize: 28,
+                      onPressed: _isProcessing
+                          ? null
+                          : () => setState(() {
+                              _restockQty += 1;
+                            }),
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      fit: FlexFit.tight,
+                      child: FilledButton.icon(
+                        onPressed: _isProcessing
+                            ? null
+                            : () => _updateStock(_restockQty),
+                        icon: const Icon(Icons.add),
+                        label: const Text(
+                          'Restock',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 14,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-          Positioned(
-            right: -25, top: 40,
-            child: _stockBtn(Icons.add, () => _updateStock(1), Colors.green),
-          ),
-          Positioned(
-            right: -25, top: 110,
-            child: _stockBtn(Icons.remove, () => _updateStock(-1), Colors.red),
           ),
         ],
       ),
     );
   }
 
-  Widget _infoRow(String label, String val) => Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Text("$label: ", style: const TextStyle(fontWeight: FontWeight.bold)), Expanded(child: Text(val))]));
-  
-  Widget _stockBtn(IconData icon, VoidCallback tap, Color color) => FloatingActionButton.small(onPressed: tap, backgroundColor: color, child: Icon(icon, color: Colors.white));
+  Widget _infoRow(String label, String val) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text("$label: ", style: const TextStyle(fontWeight: FontWeight.bold)),
+        Expanded(child: Text(val)),
+      ],
+    ),
+  );
 }
 
 class _EditProductDialog extends StatefulWidget {
@@ -1667,31 +2773,48 @@ class _EditProductDialog extends StatefulWidget {
   final Map<String, dynamic> data;
   final Function(String) onNotify;
 
-  const _EditProductDialog({required this.docId, required this.data, required this.onNotify});
+  const _EditProductDialog({
+    Key? key,
+    required this.docId,
+    required this.data,
+    required this.onNotify,
+  }) : super(key: key);
 
   @override
   State<_EditProductDialog> createState() => _EditProductDialogState();
 }
 
 class _EditProductDialogState extends State<_EditProductDialog> {
-  late TextEditingController _nameController;
-  late TextEditingController _categoryController;
-  late TextEditingController _distributorController;
-  late TextEditingController _costPriceController;
-  late TextEditingController _sellingPriceController;
-  late TextEditingController _quantityController;
-  late TextEditingController _minStockController;
+  late final TextEditingController _nameController;
+  late final TextEditingController _categoryController;
+  late final TextEditingController _distributorController;
+  late final TextEditingController _costPriceController;
+  late final TextEditingController _sellingPriceController;
+  late final TextEditingController _quantityController;
+  late final TextEditingController _minStockController;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.data['name']);
-    _categoryController = TextEditingController(text: widget.data['category']);
-    _distributorController = TextEditingController(text: widget.data['distributor']);
-    _costPriceController = TextEditingController(text: widget.data['costPrice']?.toString());
-    _sellingPriceController = TextEditingController(text: widget.data['sellingPrice']?.toString());
-    _quantityController = TextEditingController(text: widget.data['quantity']?.toString());
-    _minStockController = TextEditingController(text: widget.data['minStock']?.toString());
+    _nameController = TextEditingController(text: widget.data['name'] ?? '');
+    _categoryController = TextEditingController(
+      text: widget.data['category'] ?? '',
+    );
+    _distributorController = TextEditingController(
+      text: widget.data['distributor'] ?? '',
+    );
+    _costPriceController = TextEditingController(
+      text: widget.data['costPrice']?.toString() ?? '0.0',
+    );
+    _sellingPriceController = TextEditingController(
+      text: widget.data['sellingPrice']?.toString() ?? '0.0',
+    );
+    _quantityController = TextEditingController(
+      text: widget.data['quantity']?.toString() ?? '0',
+    );
+    _minStockController = TextEditingController(
+      text: widget.data['minStock']?.toString() ?? '5',
+    );
   }
 
   @override
@@ -1718,46 +2841,68 @@ class _EditProductDialogState extends State<_EditProductDialog> {
             _buildField("Category", _categoryController),
             _buildField("Distributor", _distributorController),
             _buildField("Cost Price", _costPriceController, isNumber: true),
-            _buildField("Selling Price", _sellingPriceController, isNumber: true),
+            _buildField(
+              "Selling Price",
+              _sellingPriceController,
+              isNumber: true,
+            ),
             _buildField("Stock Quantity", _quantityController, isNumber: true),
             _buildField("Min Stock Alert", _minStockController, isNumber: true),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
           onPressed: () async {
             try {
-              await FirebaseFirestore.instance.collection('products').doc(widget.docId).update({
-                'name': _nameController.text.trim(),
-                'category': _categoryController.text.trim(),
-                'distributor': _distributorController.text.trim(),
-                'costPrice': double.tryParse(_costPriceController.text) ?? 0.0,
-                'sellingPrice': double.tryParse(_sellingPriceController.text) ?? 0.0,
-                'quantity': int.tryParse(_quantityController.text) ?? 0,
-                'minStock': int.tryParse(_minStockController.text) ?? 5,
-              });
-              Navigator.pop(context);
+              await FirebaseFirestore.instance
+                  .collection('products')
+                  .doc(widget.docId)
+                  .update({
+                    'name': _nameController.text.trim(),
+                    'category': _categoryController.text.trim(),
+                    'distributor': _distributorController.text.trim(),
+                    'costPrice':
+                        double.tryParse(_costPriceController.text) ?? 0.0,
+                    'sellingPrice':
+                        double.tryParse(_sellingPriceController.text) ?? 0.0,
+                    'quantity': int.tryParse(_quantityController.text) ?? 0,
+                    'minStock': int.tryParse(_minStockController.text) ?? 5,
+                  });
+              if (mounted) Navigator.pop(context);
               widget.onNotify("Product information updated!");
             } catch (e) {
               widget.onNotify("Update failed: $e");
             }
           },
-          child: const Text("Save Changes", style: TextStyle(color: Colors.white)),
+          child: const Text(
+            "Save Changes",
+            style: TextStyle(color: Colors.white),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildField(String label, TextEditingController ctrl, {bool isNumber = false}) {
+  Widget _buildField(
+    String label,
+    TextEditingController ctrl, {
+    bool isNumber = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: ctrl,
         keyboardType: isNumber ? TextInputType.number : TextInputType.text,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
       ),
     );
   }
@@ -1783,19 +2928,38 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: _catCtrl, decoration: InputDecoration(hintText: "New Category Name", suffixIcon: IconButton(icon: const Icon(Icons.add), onPressed: _addCategory))),
+            TextField(
+              controller: _catCtrl,
+              decoration: InputDecoration(
+                hintText: "New Category Name",
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.add),
+                  onPressed: _addCategory,
+                ),
+              ),
+            ),
             const SizedBox(height: 10),
             Flexible(
               child: StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance.collection('categories').snapshots(),
+                stream: FirebaseFirestore.instance
+                    .collection('categories')
+                    .snapshots(),
                 builder: (ctx, snap) {
-                  if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                  if (!snap.hasData)
+                    return const Center(child: CircularProgressIndicator());
                   return ListView(
                     shrinkWrap: true,
-                    children: snap.data!.docs.map((doc) => ListTile(
-                      title: Text(doc.id),
-                      trailing: IconButton(icon: const Icon(Icons.delete, color: Colors.red), onPressed: () => doc.reference.delete()),
-                    )).toList(),
+                    children: snap.data!.docs
+                        .map(
+                          (doc) => ListTile(
+                            title: Text(doc.id),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.red),
+                              onPressed: () => doc.reference.delete(),
+                            ),
+                          ),
+                        )
+                        .toList(),
                   );
                 },
               ),
@@ -1803,14 +2967,21 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
           ],
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text("Close"))],
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Close"),
+        ),
+      ],
     );
   }
 
   void _addCategory() async {
     final name = _catCtrl.text.trim();
     if (name.isNotEmpty) {
-      await FirebaseFirestore.instance.collection('categories').doc(name).set({'color': Colors.orange.value});
+      await FirebaseFirestore.instance.collection('categories').doc(name).set({
+        'color': Colors.orange.value,
+      });
       _catCtrl.clear();
       widget.onNotify("Category Added");
     }

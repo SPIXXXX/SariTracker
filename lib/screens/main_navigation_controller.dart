@@ -5,7 +5,8 @@ class MainNavigationController extends StatefulWidget {
   const MainNavigationController({super.key});
 
   @override
-  State<MainNavigationController> createState() => _MainNavigationControllerState();
+  State<MainNavigationController> createState() =>
+      _MainNavigationControllerState();
 }
 
 class _MainNavigationControllerState extends State<MainNavigationController> {
@@ -50,11 +51,16 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               decoration: InputDecoration(
                 hintText: "Search by name or category",
                 prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
               ),
             ),
             const SizedBox(height: 20),
-            const Text("Product List", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text(
+              "Product List",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             // Placeholder items from UI project
             _buildStaticProductCard("Cooking Oil 1L", "5 units", "₱ 85.00"),
             _buildStaticProductCard("Rice 25kg", "2 units", "₱ 1,250.00"),
@@ -68,27 +74,48 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   Widget _buildDashboardScreen() {
     return Scaffold(
       appBar: _customAppBar("Dashboard"),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
             _headerBanner("Dashboard Overview", "Monitor Store's Inventory"),
             const SizedBox(height: 20),
-            const Align(alignment: Alignment.centerLeft, child: Text("Key Metrics", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-            const SizedBox(height: 10),
-            Expanded(
-              child: GridView.count(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                children: [
-                  _metricCard("Total Products", "248", "+ 12 this week", Colors.orange),
-                  _metricCard("Low Stock Items", "18", "Needs Attention", Colors.red),
-                  _metricCard("Total Sales", "5,240", "", Colors.blue),
-                  _metricCard("Stock Value", "124,500", "Current Inventory", Colors.green),
-                ],
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                "Key Metrics",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            )
+            ),
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              children: [
+                _metricCard(
+                  "Total Products",
+                  "248",
+                  "+ 12 this week",
+                  Colors.orange,
+                ),
+                _metricCard(
+                  "Low Stock Items",
+                  "18",
+                  "Needs Attention",
+                  Colors.red,
+                ),
+                _metricCard("Total Sales", "5,240", "", Colors.blue),
+                _metricCard(
+                  "Stock Value",
+                  "124,500",
+                  "Current Inventory",
+                  Colors.green,
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -105,16 +132,48 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           children: [
             _headerBanner("Add New Product", "Fill in Product Details"),
             const SizedBox(height: 20),
-            _formSection("Basic Details", ["Product Name *", "# Product ID", "Barcode", "Brand"]),
-            _formSection("Pricing & Stock", ["Cost Price *", "Selling Price *", "Stock Quantity *", "Min Stock *"]),
+            _formSection("Basic Details", [
+              "Product Name *",
+              "# Product ID",
+              "Barcode",
+              "Brand",
+            ]),
+            _formSection("Pricing & Stock", [
+              "Cost Price *",
+              "Selling Price *",
+              "Stock Quantity *",
+              "Min Stock *",
+            ]),
             const SizedBox(height: 20),
             Row(
               children: [
-                Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.grey), onPressed: () => _navigateTo(0), child: const Text("Cancel", style: TextStyle(color: Colors.white)))),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.grey,
+                    ),
+                    onPressed: () => _navigateTo(0),
+                    child: const Text(
+                      "Cancel",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.green), onPressed: () {}, child: const Text("Save", style: TextStyle(color: Colors.white)))),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                    ),
+                    onPressed: () {},
+                    child: const Text(
+                      "Save",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
               ],
-            )
+            ),
           ],
         ),
       ),
@@ -139,7 +198,11 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               ),
               child: Column(
                 children: [
-                  _reportHeader("Daily Sales Report", "Today's Total sales and top products", Icons.calendar_today_outlined),
+                  _reportHeader(
+                    "Daily Sales Report",
+                    "Today's Total sales and top products",
+                    Icons.calendar_today_outlined,
+                  ),
                   const SizedBox(height: 10),
                   _buildReportTable([
                     ['Total Sales', '₱ 5,450'],
@@ -148,7 +211,11 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                     ['Transaction', '18'],
                   ]),
                   const SizedBox(height: 30),
-                  _reportHeader("Inventory Report", "Stock levels, low stock alerts & evaluation", Icons.inventory_2_outlined),
+                  _reportHeader(
+                    "Inventory Report",
+                    "Stock levels, low stock alerts & evaluation",
+                    Icons.inventory_2_outlined,
+                  ),
                   const SizedBox(height: 10),
                   _buildReportTable([
                     ['Total Products', '120'],
@@ -169,7 +236,13 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
 
   AppBar _customAppBar(String title) {
     return AppBar(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFF6D2E))),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          color: Color(0xFFFF6D2E),
+        ),
+      ),
       backgroundColor: Colors.white,
       elevation: 0,
       iconTheme: const IconThemeData(color: Colors.orange),
@@ -181,8 +254,14 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       child: Column(
         children: [
           const DrawerHeader(
-            decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFF8A50), Color(0xFFFFD180)])),
-            child: Center(child: Icon(Icons.storefront, size: 60, color: Colors.white)),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+              ),
+            ),
+            child: Center(
+              child: Icon(Icons.storefront, size: 60, color: Colors.white),
+            ),
           ),
           _sidebarItem(Icons.home, "Home", 0),
           _sidebarItem(Icons.analytics, "Dashboard", 1),
@@ -192,11 +271,17 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6D2E), minimumSize: const Size(double.infinity, 50)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF6D2E),
+                minimumSize: const Size(double.infinity, 50),
+              ),
               onPressed: () async => await _auth.logout(),
-              child: const Text("Sign Out", style: TextStyle(color: Colors.white)),
+              child: const Text(
+                "Sign Out",
+                style: TextStyle(color: Colors.white),
+              ),
             ),
-          )
+          ),
         ],
       ),
     );
@@ -206,7 +291,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     bool isSelected = _currentPage == index;
     return ListTile(
       leading: Icon(icon, color: isSelected ? Colors.orange : Colors.black54),
-      title: Text(title, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
       tileColor: isSelected ? Colors.orange.withOpacity(0.1) : null,
       onTap: () {
         Navigator.pop(context);
@@ -220,14 +310,24 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFF8A50), Color(0xFFFFD180)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+        ),
         borderRadius: BorderRadius.circular(15),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
-          if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: Colors.white70)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          if (sub.isNotEmpty)
+            Text(sub, style: const TextStyle(color: Colors.white70)),
         ],
       ),
     );
@@ -237,7 +337,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFF8A50), Color(0xFFFFD180)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+        ),
         borderRadius: BorderRadius.circular(15),
       ),
       child: Row(
@@ -254,7 +356,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   Widget _miniStatCard(String label, String value, IconData icon) {
     return Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Column(
         children: [
           Text(label, style: const TextStyle(fontSize: 10)),
@@ -262,9 +367,15 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             children: [
               Icon(icon, size: 14, color: Colors.orange),
               const SizedBox(width: 4),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
             ],
-          )
+          ),
         ],
       ),
     );
@@ -277,7 +388,13 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       child: ListTile(
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text("Stock: $stock"),
-        trailing: Text(price, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
+        trailing: Text(
+          price,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.orange,
+          ),
+        ),
       ),
     );
   }
@@ -289,8 +406,14 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
-            Text(val, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+            Text(
+              val,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
             Text(sub, style: TextStyle(color: color, fontSize: 10)),
           ],
         ),
@@ -305,7 +428,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             Text(sub, style: const TextStyle(color: Colors.grey, fontSize: 11)),
           ],
         ),
@@ -317,12 +443,24 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   Widget _buildReportTable(List<List<String>> data) {
     return Table(
       border: TableBorder.all(color: Colors.grey.shade300),
-      children: data.map((row) => TableRow(
-        children: [
-          Container(padding: const EdgeInsets.all(8), color: const Color(0xFFFFEBE3), child: Text(row[0])),
-          Container(padding: const EdgeInsets.all(8), color: const Color(0xFFFFF9EE), child: Text(row[1], textAlign: TextAlign.center)),
-        ],
-      )).toList(),
+      children: data
+          .map(
+            (row) => TableRow(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  color: const Color(0xFFFFEBE3),
+                  child: Text(row[0]),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  color: const Color(0xFFFFF9EE),
+                  child: Text(row[1], textAlign: TextAlign.center),
+                ),
+              ],
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -331,12 +469,22 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 20),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         const Divider(),
-        ...fields.map((f) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: TextField(decoration: InputDecoration(labelText: f, border: const OutlineInputBorder())),
-        )),
+        ...fields.map(
+          (f) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TextField(
+              decoration: InputDecoration(
+                labelText: f,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

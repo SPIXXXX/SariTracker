@@ -34,24 +34,28 @@ class _InventoryScreenState extends State<InventoryScreen> {
           IconButton(
             icon: const Icon(Icons.file_download_outlined),
             tooltip: "Export CSV",
-            onPressed: widget.allProducts.isEmpty 
-              ? null 
-              : () async {
-                  try {
-                    await ExportService.exportInventoryToCSV(widget.allProducts);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Inventory exported successfully!")),
+            onPressed: widget.allProducts.isEmpty
+                ? null
+                : () async {
+                    try {
+                      await ExportService.exportInventoryToCSV(
+                        widget.allProducts,
                       );
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text("Inventory exported successfully!"),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text("Export failed: $e")),
+                        );
+                      }
                     }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text("Export failed: $e")),
-                      );
-                    }
-                  }
-                },
+                  },
           ),
         ],
       ),
@@ -72,18 +76,34 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 spacing: 12,
                 runSpacing: 10,
                 alignment: WrapAlignment.center,
-              children: [
-                  _buildMiniStatCard("Total Items", totalProducts.toString(), Icons.inventory_2_outlined),
-                  _buildMiniStatCard("Stock Qty", totalStock.toString(), Icons.analytics),
-                  _buildMiniStatCard("Low Stock", 
-                    widget.allProducts.where((p) => p.quantity < 5).length.toString(), 
-                    Icons.warning_amber_rounded
+                children: [
+                  _buildMiniStatCard(
+                    "Total Items",
+                    totalProducts.toString(),
+                    Icons.inventory_2_outlined,
                   ),
-                  _buildMiniStatCard("Critical", 
-                    widget.allProducts.where((p) => p.quantity == 0).length.toString(), 
-                    Icons.error_outline
+                  _buildMiniStatCard(
+                    "Stock Qty",
+                    totalStock.toString(),
+                    Icons.analytics,
                   ),
-              ],
+                  _buildMiniStatCard(
+                    "Low Stock",
+                    widget.allProducts
+                        .where((p) => p.quantity < 5)
+                        .length
+                        .toString(),
+                    Icons.warning_amber_rounded,
+                  ),
+                  _buildMiniStatCard(
+                    "Critical",
+                    widget.allProducts
+                        .where((p) => p.quantity == 0)
+                        .length
+                        .toString(),
+                    Icons.error_outline,
+                  ),
+                ],
               ),
             ),
           ),
@@ -106,25 +126,26 @@ class _InventoryScreenState extends State<InventoryScreen> {
               backgroundColor: WidgetStateProperty.all(Colors.grey[100]),
             ),
           ),
-          
+
           // --- Results Grid ---
           Expanded(
-            child: filteredProducts.isEmpty 
-              ? const Center(child: Text("No products found."))
-              : GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 0.85,
+            child: filteredProducts.isEmpty
+                ? const Center(child: Text("No products found."))
+                : GridView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 0.85,
+                        ),
+                    itemCount: filteredProducts.length,
+                    itemBuilder: (context, index) => ProductCard(
+                      key: ValueKey(filteredProducts[index].id),
+                      product: filteredProducts[index],
+                    ),
                   ),
-                  itemCount: filteredProducts.length,
-                  itemBuilder: (context, index) => ProductCard(
-                    key: ValueKey(filteredProducts[index].id),
-                    product: filteredProducts[index],
-                  ),
-                ),
           ),
         ],
       ),
@@ -151,12 +172,22 @@ class _InventoryScreenState extends State<InventoryScreen> {
           Text(label, style: const TextStyle(fontSize: 10)),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 14),
               const SizedBox(width: 4),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Flexible(
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
-          )
+          ),
         ],
       ),
     );

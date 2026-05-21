@@ -1,41 +1,4 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.buildlog/
-.history
-.svn/
-
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# The Python packaging tool
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Flutter/Dart related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# ===== FLUTTER / DART =====
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
@@ -43,3 +6,27 @@ wheels/
 .pub-cache/
 .pub/
 build/
+
+# ===== ANDROID =====
+android/.kotlin/
+*.hprof
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# ===== IOS =====
+ios/Pods/
+ios/Runner.xcworkspace/
+ios/DerivedData/
+
+# ===== WEB =====
+web/assets/
+
+# ===== IDEs =====
+.idea/
+*.iml
+
+# ===== SYSTEM =====
+.DS_Store
+*.log
+*.swp
