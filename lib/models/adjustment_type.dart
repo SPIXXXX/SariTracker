@@ -1,0 +1,1 @@
+enum AdjustmentType { add, remove }
