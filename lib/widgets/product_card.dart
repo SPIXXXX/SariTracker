@@ -13,7 +13,7 @@ class ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     Color statusColor;
     String statusText;
-    
+
     if (product.quantity == 0) {
       statusColor = AppColors.stCritical;
       statusText = "Critical";
@@ -30,10 +30,12 @@ class ProductCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () { 
+        onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => StockAdjustmentScreen(product: product)),
+            MaterialPageRoute(
+              builder: (context) => StockAdjustmentScreen(product: product),
+            ),
           );
         },
         child: Container(
@@ -52,22 +54,32 @@ class ProductCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       product.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       statusText,
-                      style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  )
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -77,21 +89,33 @@ class ProductCard extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Stock", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      const Text(
+                        "Stock",
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
                       Text(
                         product.quantity.toString(),
-                        style: const TextStyle(color: Colors.deepOrange, fontWeight: FontWeight.bold),
-                      )
+                        style: const TextStyle(
+                          color: Colors.deepOrange,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text("Price", style: TextStyle(fontSize: 12, color: Colors.grey)),
+                      const Text(
+                        "Price",
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
                       Text(
                         "₱${product.sellingPrice.toStringAsFixed(2)}",
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                      )
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -104,7 +128,10 @@ class ProductCard extends StatelessWidget {
                       onPressed: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => StockAdjustmentScreen(product: product)),
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                StockAdjustmentScreen(product: product),
+                          ),
                         );
                       },
                       style: ElevatedButton.styleFrom(
@@ -124,7 +151,11 @@ class ProductCard extends StatelessWidget {
                           await DatabaseService().deleteProduct(product.id);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text("${product.name} deleted successfully!")),
+                              SnackBar(
+                                content: Text(
+                                  "${product.name} deleted successfully!",
+                                ),
+                              ),
                             );
                           }
                         }
@@ -134,29 +165,39 @@ class ProductCard extends StatelessWidget {
                         foregroundColor: Colors.white,
                         padding: EdgeInsets.zero,
                       ),
-                      child: const Text("Delete", style: TextStyle(fontSize: 12)),
+                      child: const Text(
+                        "Delete",
+                        style: TextStyle(fontSize: 12),
+                      ),
                     ),
                   ),
                 ],
-              )
+              ),
             ],
           ),
         ),
       ),
     );
   }
-  
+
   Future<bool?> _showDeleteDialog(BuildContext context) {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text("Delete Product?"), // Added const
-        content: Text("Are you sure you want to remove ${product.name}? This action cannot be undone."),
+        content: Text(
+          "Are you sure you want to remove ${product.name}? This action cannot be undone.",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Cancel")), // Added const
-          TextButton(onPressed: () => Navigator.pop(context, true), 
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ), // Added const
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text("Delete")), // Added const
+            child: const Text("Delete"),
+          ), // Added const
         ],
       ),
     );

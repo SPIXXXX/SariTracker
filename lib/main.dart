@@ -23,6 +23,13 @@ class SariTrackApp extends StatelessWidget {
     return MaterialApp(
       title: 'SariTrack',
       debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFC1294A),
+          primary: const Color(0xFFC1294A),
+        ),
+      ),
       home: const MainNavigationController(),
     );
   }
@@ -58,6 +65,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   // Restock mode/state
   bool _isRestockMode = false;
   int _restockQty = 1;
+  // Scan debounce: ignore repeat fires within 1.5 s of the same barcode
+  DateTime? _lastScanTime;
+  String? _lastScanCode;
 
   // Controllers for Adding Product
   final _nameController = TextEditingController();
@@ -77,8 +87,17 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   final _signUpNameController = TextEditingController();
   final _signUpEmailController = TextEditingController();
   final _signUpPasswordController = TextEditingController();
+  final _signUpConfirmPasswordController = TextEditingController();
+  final _signUpAddressController = TextEditingController();
+  final _signUpBranchController = TextEditingController();
+  DateTime? _signUpDateOfBirth;
+  bool _obscureSignUpConfirmPassword = true;
   final _profileNameController = TextEditingController();
   final _profilePasswordController = TextEditingController();
+  final _profileAddressController = TextEditingController();
+  final _profileBranchController = TextEditingController();
+  DateTime? _profileDateOfBirth;
+  bool _profileDataLoaded = false;
 
   @override
   void initState() {
@@ -118,15 +137,24 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     _signUpNameController.dispose();
     _signUpEmailController.dispose();
     _signUpPasswordController.dispose();
+    _signUpConfirmPasswordController.dispose();
+    _signUpAddressController.dispose();
+    _signUpBranchController.dispose();
     _searchController.dispose();
     _profileNameController.dispose();
     _profilePasswordController.dispose();
+    _profileAddressController.dispose();
+    _profileBranchController.dispose();
     super.dispose();
   }
 
   void _navigateTo(int page) {
-    if (page == 2) setState(() => _selectedCategory = null); // Reset home view
+    if (page == 2) setState(() => _selectedCategory = null);
     if (page != 3) setState(() => _selectedProductIds.clear());
+    // Reset profile load flag whenever leaving the profile page
+    if (_currentPage == 8 && page != 8) {
+      setState(() => _profileDataLoaded = false);
+    }
     setState(() => _currentPage = page);
     _pageController.jumpToPage(page);
   }
@@ -169,30 +197,21 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   // --- 1. SPLASH SCREEN ---
   Widget _buildSplashScreen() {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFF8A50), Color(0xFFFFD180), Colors.white],
-        ),
-      ),
+      color: const Color(0xFFC1294A),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.storefront, size: 100, color: Colors.black87),
+            _stLogo(size: 80),
+            const SizedBox(height: 18),
             const Text(
               'SariTrack',
               style: TextStyle(
-                fontSize: 42,
-                fontWeight: FontWeight.bold,
+                fontSize: 36,
+                fontWeight: FontWeight.w600,
                 color: Colors.white,
+                letterSpacing: 1.2,
               ),
-            ),
-            const SizedBox(height: 50),
-            ElevatedButton(
-              onPressed: () => _navigateTo(1),
-              child: const Text("Get Started"),
             ),
           ],
         ),
@@ -200,114 +219,271 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     );
   }
 
+  // Shared shelf logo widget
+  Widget _stLogo({double size = 48}) {
+    return Icon(Icons.storefront_outlined, size: size, color: Colors.white);
+  }
+
   // --- 2. SIGN IN SCREEN ---
   Widget _buildSignInScreen() {
-    return Stack(
-      children: [
-        Container(
-          height: 250,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
-            ),
-          ),
-          child: const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.storefront, size: 40, color: Colors.black87),
-                Text(
-                  'SariTrack',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          // ── Crimson header with storefront icon + arch cutout ──
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                height: 220,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFE8354A), Color(0xFF8B1A30)],
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.of(context).size.height * 0.65,
-            ),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(150),
-                topRight: Radius.circular(150),
-              ),
-            ),
-            padding: const EdgeInsets.all(30),
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  const SizedBox(height: 40),
-                  const Text(
-                    "Sign In",
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                child: SafeArea(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(
+                        Icons.storefront_outlined,
+                        size: 52,
+                        color: Colors.white,
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'SariTrack',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 40),
-                  _buildTextField(
-                    "Username/Email",
-                    "Enter Username/Email",
+                ),
+              ),
+              // White arch at the bottom of the header
+              Positioned(
+                bottom: -1,
+                left: -MediaQuery.of(context).size.width * 0.12,
+                child: Container(
+                  width: MediaQuery.of(context).size.width * 1.24,
+                  height: 60,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.elliptical(250, 60),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // ── Form body ──
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Username/Email field
+                  _authLabel("Username/Email"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "Enter Username/Email",
                     controller: _signInEmailController,
                   ),
                   const SizedBox(height: 20),
-                  _buildTextField(
-                    "Password",
-                    "Enter Password",
-                    isPassword: true,
+
+                  // Password field
+                  _authLabel("Password"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "Enter Password",
                     controller: _signInPasswordController,
+                    isPassword: true,
                     obscureText: _obscureSignInPassword,
                     onToggleVisibility: () => setState(
                       () => _obscureSignInPassword = !_obscureSignInPassword,
                     ),
                   ),
-                  const SizedBox(height: 40),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF6D2E),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                  const SizedBox(height: 12),
+
+                  // Show password checkbox
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: Checkbox(
+                          value: !_obscureSignInPassword,
+                          onChanged: (v) => setState(
+                            () => _obscureSignInPassword = !(v ?? false),
+                          ),
+                          activeColor: const Color(0xFFC1294A),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          side: BorderSide(color: Colors.grey.shade400),
                         ),
                       ),
-                      onPressed: _handleSignIn,
-                      child: const Text(
-                        "Sign In",
-                        style: TextStyle(fontSize: 22, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text("Don't have an account?"),
-                      TextButton(
-                        onPressed: () => _navigateTo(7),
-                        child: const Text(
-                          "Create Account",
-                          style: TextStyle(
-                            color: Colors.orange,
-                            fontWeight: FontWeight.bold,
-                          ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        "Show Password",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF555555),
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 36),
+
+                  // Login button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1A2340),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: _handleSignIn,
+                      child: const Text(
+                        "Login",
+                        style: TextStyle(
+                          fontSize: 17,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Divider "or"
+                  Row(
+                    children: [
+                      Expanded(child: Divider(color: Colors.grey.shade300)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          "or",
+                          style: TextStyle(
+                            color: Colors.grey.shade400,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Expanded(child: Divider(color: Colors.grey.shade300)),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Create an Account outlined button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: Colors.grey.shade400,
+                          width: 1.2,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () => _navigateTo(7),
+                      child: const Text(
+                        "Create an Account",
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: Color(0xFF1A2340),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Label above an auth input field
+  Widget _authLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: Color(0xFF222222),
+      ),
+    );
+  }
+
+  /// Clean rounded input field used on login & signup screens
+  Widget _authField({
+    required String hint,
+    TextEditingController? controller,
+    bool isPassword = false,
+    bool obscureText = false,
+    VoidCallback? onToggleVisibility,
+    TextInputType? keyboardType,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      style: const TextStyle(fontSize: 14, color: Color(0xFF222222)),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+        suffixIcon: isPassword
+            ? IconButton(
+                icon: Icon(
+                  obscureText
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: Colors.grey.shade400,
+                  size: 20,
+                ),
+                onPressed: onToggleVisibility,
+              )
+            : null,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
         ),
-      ],
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFFC1294A), width: 1.5),
+        ),
+      ),
     );
   }
 
@@ -334,7 +510,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.only(top: 16, left: 16, right: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: const Color(0xFFFF6D2E),
+        backgroundColor: const Color(0xFFC1294A),
         elevation: 6,
         duration: const Duration(seconds: 3),
       ),
@@ -512,105 +688,469 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     }
   }
 
-  IconData _getGroupIcon() {
+  IconData _getGroupIcon({String? categoryName}) {
     switch (_sortOption) {
       case 'Alphabetical':
         return Icons.sort_by_alpha;
       case 'Distributor':
         return Icons.local_shipping_outlined;
       default:
+        // Per-category icon mapping for Category sort
+        if (categoryName != null) {
+          return _getCategoryIcon(categoryName);
+        }
         return Icons.category_outlined;
     }
   }
 
-  Widget _buildGroupsViewGrid(Map<String, List<QueryDocumentSnapshot>> groups) {
-    return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 15,
-        mainAxisSpacing: 15,
-        childAspectRatio: 1.1,
-      ),
-      itemCount: groups.keys.length,
-      itemBuilder: (context, index) {
-        String groupName = groups.keys.elementAt(index);
-        int count = groups[groupName]!.length;
+  IconData _getCategoryIcon(String categoryName) {
+    final name = categoryName.toLowerCase();
 
-        return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('categories')
-              .doc(groupName)
-              .snapshots(),
-          builder: (ctx, catSnap) {
-            Color catColor = Colors.orange;
-            if (catSnap.hasData && catSnap.data!.exists) {
-              final d = catSnap.data!.data() as Map<String, dynamic>;
-              if (d['color'] != null) catColor = Color(d['color']);
+    if (name.contains('canned') ||
+        name.contains('can goods') ||
+        name.contains('canned goods') ||
+        name.contains('sardine') ||
+        name.contains('tuna') ||
+        name.contains('corned') ||
+        name.contains('preserved') ||
+        name.contains('tinned')) {
+      return Icons.kitchen;
+    }
+    if (name.contains('body care') ||
+        name.contains('bodycare') ||
+        name.contains('body wash') ||
+        name.contains('skin care') ||
+        name.contains('skincare') ||
+        name.contains('moisturizer') ||
+        name.contains('body lotion') ||
+        name.contains('sunscreen') ||
+        name.contains('cologne') ||
+        name.contains('perfume') ||
+        name.contains('deo') ||
+        name.contains('deodorant') ||
+        name.contains('talc') ||
+        name.contains('powder')) {
+      return Icons.soap;
+    }
+    // Beverages — everything drinkable including alcohol, all grouped here
+    if (name.contains('beverage') ||
+        name.contains('drink') ||
+        name.contains('juice') ||
+        name.contains('tang') ||
+        name.contains('water') ||
+        name.contains('soda') ||
+        name.contains('coffee') ||
+        name.contains('tea') ||
+        name.contains('cola') ||
+        name.contains('softdrink') ||
+        name.contains('soft drink') ||
+        name.contains('energy drink') ||
+        name.contains('chocolate drink') ||
+        name.contains('cocoa') ||
+        name.contains('milo') ||
+        name.contains('nestea') ||
+        name.contains('c2') ||
+        name.contains('powdered drink') ||
+        name.contains('iced tea') ||
+        name.contains('lemonade') ||
+        name.contains('smoothie') ||
+        name.contains('shake') ||
+        name.contains('milk tea') ||
+        name.contains('sport drink') ||
+        name.contains('sports drink') ||
+        name.contains('electrolyte') ||
+        name.contains('preparation') ||
+        name.contains('beer') ||
+        name.contains('wine') ||
+        name.contains('liquor') ||
+        name.contains('alcohol') ||
+        name.contains('gin') ||
+        name.contains('rum')) {
+      return Icons.local_drink;
+    }
+    if (name.contains('food') ||
+        name.contains('snack') ||
+        name.contains('rice') ||
+        name.contains('noodle') ||
+        name.contains('meal') ||
+        name.contains('bread') ||
+        name.contains('biscuit') ||
+        name.contains('cracker') ||
+        name.contains('instant')) {
+      return Icons.lunch_dining;
+    }
+    if (name.contains('personal care') ||
+        name.contains('hygiene') ||
+        name.contains('soap') ||
+        name.contains('shampoo') ||
+        name.contains('beauty') ||
+        name.contains('lotion') ||
+        name.contains('toothpaste')) {
+      return Icons.face_retouching_natural;
+    }
+    if (name.contains('household') ||
+        name.contains('cleaning') ||
+        name.contains('detergent') ||
+        name.contains('bleach') ||
+        name.contains('fabric') ||
+        name.contains('dishwash') ||
+        name.contains('broom') ||
+        name.contains('mop')) {
+      return Icons.cleaning_services;
+    }
+    if (name.contains('school') ||
+        name.contains('supplies') ||
+        name.contains('pen') ||
+        name.contains('notebook') ||
+        name.contains('pencil') ||
+        name.contains('paper') ||
+        name.contains('stationery')) {
+      return Icons.edit_note;
+    }
+    if (name.contains('medicine') ||
+        name.contains('drug') ||
+        name.contains('vitamin') ||
+        name.contains('tablet') ||
+        name.contains('capsule') ||
+        name.contains('health') ||
+        name.contains('first aid') ||
+        name.contains('pharmacy')) {
+      return Icons.medical_services;
+    }
+    if (name.contains('condiment') ||
+        name.contains('sauce') ||
+        name.contains('vinegar') ||
+        name.contains('soy') ||
+        name.contains('oil') ||
+        name.contains('sugar') ||
+        name.contains('salt') ||
+        name.contains('spice') ||
+        name.contains('seasoning')) {
+      return Icons.set_meal;
+    }
+    if (name.contains('dairy') ||
+        name.contains('milk') ||
+        name.contains('cheese') ||
+        name.contains('butter') ||
+        name.contains('egg') ||
+        name.contains('yogurt')) {
+      return Icons.egg_alt;
+    }
+    if (name.contains('meat') ||
+        name.contains('chicken') ||
+        name.contains('pork') ||
+        name.contains('beef') ||
+        name.contains('fish') ||
+        name.contains('seafood') ||
+        name.contains('frozen')) {
+      return Icons.restaurant;
+    }
+    if (name.contains('fruit') ||
+        name.contains('vegetable') ||
+        name.contains('veggie') ||
+        name.contains('produce') ||
+        name.contains('fresh')) {
+      return Icons.local_florist;
+    }
+    if (name.contains('candy') ||
+        name.contains('chocolate') ||
+        name.contains('sweet') ||
+        name.contains('dessert') ||
+        name.contains('ice cream') ||
+        name.contains('cake')) {
+      return Icons.cake;
+    }
+    if (name.contains('baby') ||
+        name.contains('infant') ||
+        name.contains('diaper') ||
+        name.contains('formula')) {
+      return Icons.child_care;
+    }
+    if (name.contains('pet') ||
+        name.contains('dog') ||
+        name.contains('cat') ||
+        name.contains('animal')) {
+      return Icons.pets;
+    }
+    if (name.contains('electronic') ||
+        name.contains('gadget') ||
+        name.contains('battery') ||
+        name.contains('charger') ||
+        name.contains('phone')) {
+      return Icons.devices;
+    }
+    if (name.contains('toy') ||
+        name.contains('game') ||
+        name.contains('play')) {
+      return Icons.sports_esports;
+    }
+    if (name.contains('cigarette') ||
+        name.contains('tobacco') ||
+        name.contains('smoke') ||
+        name.contains('lighter')) {
+      return Icons.smoking_rooms;
+    }
+    return Icons.category_outlined;
+  }
+
+  Widget _buildGroupsViewGrid(Map<String, List<QueryDocumentSnapshot>> groups) {
+    // Collect all products across all groups, sorted alphabetically
+    final allProducts = groups.values.expand((list) => list).toList()
+      ..sort((a, b) {
+        final nameA = ((a.data() as Map<String, dynamic>)['name'] ?? '')
+            .toLowerCase();
+        final nameB = ((b.data() as Map<String, dynamic>)['name'] ?? '')
+            .toLowerCase();
+        return nameA.compareTo(nameB);
+      });
+
+    return CustomScrollView(
+      slivers: [
+        // --- Category Grid ---
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 15,
+              mainAxisSpacing: 15,
+              childAspectRatio: 1.1,
+            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final groupName = groups.keys.elementAt(index);
+              final count = groups[groupName]!.length;
+
+              return StreamBuilder<DocumentSnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('categories')
+                    .doc(groupName)
+                    .snapshots(),
+                builder: (ctx, catSnap) {
+                  Color catColor = const Color(0xFFC1294A);
+                  if (catSnap.hasData && catSnap.data!.exists) {
+                    final d = catSnap.data!.data() as Map<String, dynamic>;
+                    if (d['color'] != null) catColor = Color(d['color']);
+                  }
+
+                  return InkWell(
+                    onTap: () => setState(() => _selectedCategory = groupName),
+                    child: Card(
+                      elevation: 2,
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        side: BorderSide(color: Colors.grey.shade200),
+                      ),
+                      child: Stack(
+                        children: [
+                          Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  _getGroupIcon(categoryName: groupName),
+                                  size: 40,
+                                  color: const Color(0xFFC1294A),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  _displayCategoryName(groupName),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  "$count Products",
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_currentPage == 3 && _sortOption == 'Category')
+                            Positioned(
+                              bottom: 8,
+                              right: 8,
+                              child: InkWell(
+                                onTap: () =>
+                                    _pickCategoryColor(groupName, catColor),
+                                child: Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: catColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            }, childCount: groups.keys.length),
+          ),
+        ),
+
+        // --- "Product List" header ---
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Text(
+              "Product List",
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+
+        // --- All products list ---
+        SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final doc = allProducts[index];
+            final data = doc.data() as Map<String, dynamic>;
+            final docId = doc.id;
+            final int qty = data['quantity'] ?? 0;
+            final int minStock = data['minStock'] ?? 5;
+
+            String statusText = "Normal";
+            Color statusColor = const Color(0xFFE87722);
+            if (qty == 0) {
+              statusText = "Out";
+              statusColor = Colors.red;
+            } else if (qty <= minStock) {
+              statusText = "Low";
+              statusColor = Colors.red;
+            } else if (qty > minStock * 2) {
+              statusText = "High";
+              statusColor = Colors.green;
             }
 
-            return InkWell(
-              onTap: () => setState(() => _selectedCategory = groupName),
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Card(
-                elevation: 2,
+                elevation: 0,
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(12),
                   side: BorderSide(color: Colors.grey.shade200),
                 ),
-                child: Stack(
-                  children: [
-                    Center(
-                      child: Column(
+                child: ListTile(
+                  onTap: () => _showProductDetailsPopup(docId, data),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: data['imageUrl'] != null
+                        ? Image.network(
+                            data['imageUrl'],
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => Container(
+                              width: 48,
+                              height: 48,
+                              color: Colors.grey.shade100,
+                              child: const Icon(
+                                Icons.inventory_2_outlined,
+                                color: Colors.grey,
+                                size: 26,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            width: 48,
+                            height: 48,
+                            color: Colors.grey.shade100,
+                            child: const Icon(
+                              Icons.inventory_2_outlined,
+                              color: Colors.grey,
+                              size: 26,
+                            ),
+                          ),
+                  ),
+                  title: Text(
+                    data['name'] ?? 'N/A',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    data['category'] ?? '',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Column(
                         mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Icon(_getGroupIcon(), size: 40, color: catColor),
-                          const SizedBox(height: 10),
                           Text(
-                            groupName,
+                            "₱${data['sellingPrice']}",
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 15,
                             ),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            "$count Products",
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 12,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withAlpha(30),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              statusText,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    if (_currentPage == 3 && _sortOption == 'Category')
-                      Positioned(
-                        bottom: 8,
-                        right: 8,
-                        child: InkWell(
-                          onTap: () => _pickCategoryColor(groupName, catColor),
-                          child: Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: catColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
-          },
-        );
-      },
+          }, childCount: allProducts.length),
+        ),
+
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      ],
     );
+  }
+
+  /// Returns a clean display label for a category without changing the stored key.
+  String _displayCategoryName(String raw) {
+    final lower = raw.toLowerCase();
+    if (lower.contains('plant') && lower.contains('food')) return 'Foods';
+    if (lower == 'beverages' ||
+        lower.contains('beverage') ||
+        lower.contains('preparation') ||
+        lower.contains('beer') ||
+        lower.contains('wine') ||
+        lower.contains('alcohol') ||
+        lower.contains('liquor'))
+      return 'Beverages';
+    return raw;
   }
 
   Widget _buildGroupsViewList(Map<String, List<QueryDocumentSnapshot>> groups) {
@@ -621,9 +1161,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         String groupName = groups.keys.elementAt(idx);
         int count = groups[groupName]!.length;
         return ListTile(
-          leading: Icon(_getGroupIcon(), color: Colors.orange),
+          leading: Icon(
+            _getGroupIcon(categoryName: groupName),
+            color: const Color(0xFFC1294A),
+          ),
           title: Text(
-            groupName,
+            _displayCategoryName(groupName),
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -739,7 +1282,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: hasData ? Colors.orange : Colors.grey[400],
+                        color: hasData
+                            ? const Color(0xFFC1294A)
+                            : Colors.grey[400],
                       ),
                     ),
                   ),
@@ -773,7 +1318,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
         int min = data['minStock'] ?? 5;
 
         String status = "Normal";
-        Color statusColor = Colors.orange;
+        Color statusColor = const Color(0xFFE87722);
         if (qty <= min) {
           status = "Low";
           statusColor = Colors.red;
@@ -979,13 +1524,13 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                         "Total Products",
                         "$totalItems",
                         "Items in catalog",
-                        Colors.orange,
+                        const Color(0xFFC1294A),
                       ),
                       _metricCard(
                         "Low Stock Items",
                         "$lowStock",
                         "Needs restocking",
-                        Colors.red,
+                        const Color(0xFFC1294A),
                       ),
                       _metricCard(
                         "Total Sales",
@@ -1060,7 +1605,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                           height: 120,
                           width: 120,
                           decoration: BoxDecoration(
-                            border: Border.all(color: Colors.orange.shade200),
+                            border: Border.all(
+                              color: const Color(0xFFC1294A).withAlpha(80),
+                            ),
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: ClipRRect(
@@ -1303,7 +1850,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                 .replaceAll('en:', '')
                 .replaceAll('-', ' ');
             if (cat.isNotEmpty)
-              category = cat[0].toUpperCase() + cat.substring(1);
+              category = _normalizeCategory(
+                cat[0].toUpperCase() + cat.substring(1),
+              );
           }
 
           if (mounted) {
@@ -1364,6 +1913,59 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       debugPrint("API Error: $e");
       _showNotification("Could not fetch online data.");
     }
+  }
+
+  /// Cleans up verbose Open Food Facts category strings into simple display names.
+  String _normalizeCategory(String raw) {
+    final lower = raw.toLowerCase();
+
+    // ── Beverages & Beverage Preparation (all drinks, including alcohol) ──
+    if (lower.contains('beverage') ||
+        lower.contains('drink') ||
+        lower.contains('juice') ||
+        lower.contains('soft drink') ||
+        lower.contains('softdrink') ||
+        lower.contains('soda') ||
+        lower.contains('cola') ||
+        lower.contains('coffee') ||
+        lower.contains('tea') ||
+        lower.contains('cocoa') ||
+        lower.contains('milo') ||
+        lower.contains('nestea') ||
+        lower.contains('iced tea') ||
+        lower.contains('milk tea') ||
+        lower.contains('powdered drink') ||
+        lower.contains('energy drink') ||
+        lower.contains('sport drink') ||
+        lower.contains('sports drink') ||
+        lower.contains('electrolyte') ||
+        lower.contains('lemonade') ||
+        lower.contains('smoothie') ||
+        lower.contains('shake') ||
+        lower.contains('beer') ||
+        lower.contains('wine') ||
+        lower.contains('liquor') ||
+        lower.contains('alcohol') ||
+        lower.contains('gin') ||
+        lower.contains('rum') ||
+        lower.contains('water') ||
+        lower.contains('tang') ||
+        lower.contains('c2') ||
+        lower.contains('preparation')) {
+      return 'Beverages';
+    }
+
+    // ── Foods ──
+    if (lower.contains('plant based food') ||
+        lower.contains('plant-based food') ||
+        lower.contains('plant based foods') ||
+        lower.contains('plant-based foods') ||
+        lower.contains('plant based') ||
+        lower.contains('plant-based')) {
+      return 'Foods';
+    }
+
+    return raw; // Return as-is if no rule matched
   }
 
   Future<void> _saveProduct() async {
@@ -1498,7 +2100,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                       height: 55,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFA9866),
+                          backgroundColor: const Color(0xFF1A2340),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -1545,7 +2147,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                   style: FilledButton.styleFrom(
                     backgroundColor: _isRestockMode
                         ? Colors.grey.shade300
-                        : Colors.orange,
+                        : const Color(0xFFC1294A),
                   ),
                   child: const Text('Sell'),
                 ),
@@ -1582,41 +2184,68 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                         final List<Barcode> barcodes = capture.barcodes;
                         if (barcodes.isNotEmpty) {
                           final String? code = barcodes.first.rawValue;
-                          if (code != null) {
-                            setState(() {
-                              _latestScannedBarcode = code;
-                              _latestScannedProduct = null;
-                              _latestScannedDocId = null;
-                            });
+                          if (code == null) return;
 
-                            // Find product by barcode
-                            final col = FirebaseFirestore.instance.collection(
-                              'products',
+                          final now = DateTime.now();
+                          final isSameCode = code == _lastScanCode;
+                          final isWithinDebounce =
+                              _lastScanTime != null &&
+                              now.difference(_lastScanTime!).inMilliseconds <
+                                  1500;
+
+                          // Debounce: skip if exact same scan fired again within 1.5 s
+                          if (isSameCode && isWithinDebounce) return;
+
+                          _lastScanCode = code;
+                          _lastScanTime = now;
+
+                          // ── Same product already loaded → just increment qty ──
+                          if (!_isRestockMode &&
+                              isSameCode &&
+                              _latestScannedDocId != null &&
+                              _latestScannedProduct != null) {
+                            setState(() {
+                              _sellQty += 1;
+                              _latestScannedBarcode = code;
+                            });
+                            _showNotification(
+                              '${_latestScannedProduct!['name'] ?? 'Product'} × $_sellQty',
                             );
-                            final res = await col
-                                .where('barcode', isEqualTo: code)
-                                .limit(1)
-                                .get();
-                            if (res.docs.isNotEmpty) {
-                              final doc = res.docs.first;
-                              setState(() {
-                                _latestScannedDocId = doc.id;
-                                _latestScannedProduct = doc.data();
-                                if (_isRestockMode) {
-                                  _restockQty = 1;
-                                } else {
-                                  _sellQty = 1; // default quantity
-                                }
-                              });
-                              _showNotification(
-                                'Found product: ${_latestScannedProduct?['name'] ?? 'Unknown'}',
-                              );
-                              // (auto-sell removed) user must confirm quantity and press Sell
-                            } else {
-                              _showNotification(
-                                'No product found for barcode $code',
-                              );
-                            }
+                            return;
+                          }
+
+                          // ── New barcode (or restock mode) → look up the product ──
+                          setState(() {
+                            _latestScannedBarcode = code;
+                          });
+
+                          final col = FirebaseFirestore.instance.collection(
+                            'products',
+                          );
+                          final res = await col
+                              .where('barcode', isEqualTo: code)
+                              .limit(1)
+                              .get();
+
+                          if (res.docs.isNotEmpty) {
+                            final doc = res.docs.first;
+                            setState(() {
+                              _latestScannedDocId = doc.id;
+                              _latestScannedProduct = doc.data();
+                              // Reset qty to 1 whenever a new product is loaded
+                              if (_isRestockMode) {
+                                _restockQty = 1;
+                              } else {
+                                _sellQty = 1;
+                              }
+                            });
+                            _showNotification(
+                              'Found: ${_latestScannedProduct?['name'] ?? 'Unknown'} × 1',
+                            );
+                          } else {
+                            _showNotification(
+                              'No product found for barcode $code',
+                            );
                           }
                         }
                       },
@@ -1628,94 +2257,232 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                   const SizedBox(height: 12),
                   if (_latestScannedProduct != null &&
                       _latestScannedDocId != null)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _latestScannedProduct!['name'] ?? 'Unnamed',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Price: ₱${(_latestScannedProduct!['sellingPrice'] ?? 0).toString()}',
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Stock: ${_latestScannedProduct!['quantity'] ?? 0}',
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
+                    Builder(
+                      builder: (context) {
+                        final double unitPrice =
+                            (_latestScannedProduct!['sellingPrice'] ?? 0)
+                                .toDouble();
+                        final int currentStock =
+                            _latestScannedProduct!['quantity'] ?? 0;
+                        final double totalPrice =
+                            unitPrice *
+                            (_isRestockMode ? _restockQty : _sellQty);
+
+                        return Card(
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
+                                // Product name
+                                Text(
+                                  _latestScannedProduct!['name'] ?? 'Unnamed',
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
                                   ),
-                                  iconSize: 28,
-                                  onPressed: _isProcessingSale
-                                      ? null
-                                      : () => setState(() {
-                                          if (_isRestockMode) {
-                                            if (_restockQty > 1)
-                                              _restockQty -= 1;
-                                          } else {
-                                            if (_sellQty > 1) _sellQty -= 1;
-                                          }
-                                        }),
-                                  icon: const Icon(Icons.remove_circle_outline),
                                 ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 48,
-                                  alignment: Alignment.center,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                    horizontal: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: Colors.grey.shade300,
+                                const SizedBox(height: 12),
+
+                                // Price / Stock row
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF9E8EC),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'Unit Price',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
+                                            Text(
+                                              '₱${unitPrice.toStringAsFixed(2)}',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFFC1294A),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    (_isRestockMode ? _restockQty : _sellQty)
-                                        .toString(),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade100,
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'In Stock',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.grey,
+                                              ),
+                                            ),
+                                            Text(
+                                              '$currentStock units',
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF1A2340),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                IconButton(
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
-                                  ),
-                                  iconSize: 28,
-                                  onPressed: _isProcessingSale
-                                      ? null
-                                      : () => setState(() {
-                                          if (_isRestockMode) {
-                                            _restockQty += 1;
-                                          } else {
-                                            _sellQty += 1;
-                                          }
-                                        }),
-                                  icon: const Icon(Icons.add_circle_outline),
+                                const SizedBox(height: 14),
+
+                                // Quantity stepper
+                                Row(
+                                  children: [
+                                    const Text(
+                                      'Qty:',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 36,
+                                        minHeight: 36,
+                                      ),
+                                      iconSize: 28,
+                                      onPressed: _isProcessingSale
+                                          ? null
+                                          : () => setState(() {
+                                              if (_isRestockMode) {
+                                                if (_restockQty > 1)
+                                                  _restockQty -= 1;
+                                              } else {
+                                                if (_sellQty > 1) _sellQty -= 1;
+                                              }
+                                            }),
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline,
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 52,
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                        horizontal: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        (_isRestockMode
+                                                ? _restockQty
+                                                : _sellQty)
+                                            .toString(),
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 36,
+                                        minHeight: 36,
+                                      ),
+                                      iconSize: 28,
+                                      onPressed: _isProcessingSale
+                                          ? null
+                                          : () => setState(() {
+                                              if (_isRestockMode) {
+                                                _restockQty += 1;
+                                              } else {
+                                                _sellQty += 1;
+                                              }
+                                            }),
+                                      icon: const Icon(
+                                        Icons.add_circle_outline,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 12),
-                                Flexible(
-                                  fit: FlexFit.tight,
+
+                                // ── Total price display (sell mode only) ──
+                                if (!_isRestockMode) ...[
+                                  const Divider(height: 20),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'Total Price',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        '₱${totalPrice.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFC1294A),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        '${_isRestockMode ? _restockQty : _sellQty} × ₱${unitPrice.toStringAsFixed(2)}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+
+                                const SizedBox(height: 14),
+
+                                // Confirm button
+                                SizedBox(
+                                  width: double.infinity,
                                   child: FilledButton.icon(
                                     onPressed: _isProcessingSale
                                         ? null
@@ -1726,33 +2493,34 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                                               : _sellScannedProduct(_sellQty),
                                     icon: Icon(
                                       _isRestockMode
-                                          ? Icons.add
-                                          : Icons.remove_shopping_cart,
+                                          ? Icons.add_circle_outline
+                                          : Icons.point_of_sale,
                                     ),
                                     label: Text(
                                       _isRestockMode
-                                          ? 'Restock ${_restockQty}'
-                                          : 'Sell ${_sellQty}',
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
+                                          ? 'Restock $_restockQty units'
+                                          : 'Confirm Sale  ₱${totalPrice.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     style: FilledButton.styleFrom(
                                       backgroundColor: _isRestockMode
                                           ? Colors.green
-                                          : Colors.red,
-                                      minimumSize: const Size(0, 48),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                        horizontal: 14,
+                                          : const Color(0xFFC1294A),
+                                      minimumSize: const Size(0, 52),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      },
                     ),
                 ],
               ),
@@ -1796,6 +2564,9 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
       setState(() {
         _latestScannedProduct = {...data, 'quantity': newQty};
         _sellQty = 1;
+        // Reset debounce so the scanner is ready for the next product immediately
+        _lastScanCode = null;
+        _lastScanTime = null;
       });
       _showNotification('Sold $qtyToSell units. New stock: $newQty');
     } catch (e) {
@@ -1914,7 +2685,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                   flex: 1,
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: const Color(0xFFFFEBE3),
+                    color: const Color(0xFFF9E8EC),
                     child: Text(row[0], style: const TextStyle(fontSize: 16)),
                   ),
                 ),
@@ -1922,7 +2693,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                   flex: 1,
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    color: const Color(0xFFFFF9EE),
+                    color: const Color(0xFFFBF5F7),
                     alignment: Alignment.center,
                     child: Text(row[1], style: const TextStyle(fontSize: 16)),
                   ),
@@ -1939,21 +2710,22 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     return AppBar(
       title: Row(
         children: [
-          const Icon(Icons.storefront, color: Colors.black),
-          const SizedBox(width: 12),
+          const Icon(Icons.storefront_outlined, color: Colors.white, size: 22),
+          const SizedBox(width: 10),
           Text(
             title,
             style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Color(0xFFFF6D2E),
-              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+              fontSize: 20,
+              letterSpacing: 0.5,
             ),
           ),
         ],
       ),
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF1A2340),
       elevation: 0,
-      iconTheme: const IconThemeData(color: Colors.orange),
+      iconTheme: const IconThemeData(color: Colors.white),
     );
   }
 
@@ -1961,21 +2733,34 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     return Drawer(
       child: Column(
         children: [
-          const SizedBox(height: 60),
-          const Center(
-            child: Icon(Icons.storefront, size: 80, color: Color(0xFFFF6D2E)),
-          ),
-          const Center(
-            child: Text(
-              "SariTrack",
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFFF6D2E),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 60, 24, 28),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFC1294A), Color(0xFF8B1A30)],
               ),
             ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.storefront_outlined, size: 40, color: Colors.white),
+                SizedBox(height: 10),
+                Text(
+                  "SariTrack",
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 12),
           _sidebarItem(Icons.home_outlined, "Home", 2),
           _sidebarItem(Icons.inventory_2_outlined, "Manage Inventory", 3),
           _sidebarItem(Icons.point_of_sale, "Sell & Restock", 9),
@@ -1988,11 +2773,12 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF6D2E),
+                backgroundColor: const Color(0xFFC1294A),
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
+                elevation: 0,
               ),
               onPressed: () async {
                 await FirebaseAuth.instance.signOut();
@@ -2000,7 +2786,10 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
               },
               child: const Text(
                 "Sign Out",
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ),
@@ -2012,14 +2801,22 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   Widget _sidebarItem(IconData icon, String title, int index) {
     bool isSelected = _currentPage == index;
     return ListTile(
-      leading: Icon(icon, color: isSelected ? Colors.orange : Colors.black54),
+      leading: Icon(
+        icon,
+        color: isSelected ? const Color(0xFFC1294A) : Colors.black54,
+      ),
       title: Text(
         title,
         style: TextStyle(
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+          color: isSelected ? const Color(0xFFC1294A) : const Color(0xFF333333),
         ),
       ),
-      tileColor: isSelected ? Colors.orange.withAlpha(25) : null,
+      tileColor: isSelected ? const Color(0xFFC1294A).withAlpha(18) : null,
+      shape: isSelected
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))
+          : null,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       onTap: () {
         Navigator.pop(context);
         _navigateTo(index);
@@ -2030,35 +2827,40 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   Widget _headerBanner(String title, String sub, {List<Widget>? actions}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFC1294A), Color(0xFF8B1A30)],
         ),
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
                     color: Colors.white,
+                    letterSpacing: 0.2,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
-              ),
-              if (actions != null) Row(children: actions),
-            ],
+                if (sub.isNotEmpty)
+                  Text(
+                    sub,
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+              ],
+            ),
           ),
-          if (sub.isNotEmpty)
-            Text(sub, style: const TextStyle(color: Colors.white70)),
+          if (actions != null) Row(children: actions),
         ],
       ),
     );
@@ -2066,17 +2868,36 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
 
   Widget _metricCard(String title, String val, String sub, Color color) {
     return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.grey.shade200),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(title, style: const TextStyle(color: Colors.black54)),
+            Text(
+              title,
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
             Text(
               val,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1A2340),
+              ),
             ),
-            Text(sub, style: TextStyle(color: color, fontSize: 10)),
+            const SizedBox(height: 2),
+            Text(
+              sub,
+              style: TextStyle(color: color, fontSize: 10),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),
@@ -2109,35 +2930,77 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     bool? obscureText,
     VoidCallback? onToggleVisibility,
   }) {
+    return _stTextField(
+      label: label,
+      hint: hint,
+      isPassword: isPassword,
+      controller: controller,
+      keyboardType: keyboardType,
+      obscureText: obscureText,
+      onToggleVisibility: onToggleVisibility,
+    );
+  }
+
+  Widget _stTextField({
+    required String label,
+    required String hint,
+    bool isPassword = false,
+    TextEditingController? controller,
+    TextInputType? keyboardType,
+    bool? obscureText,
+    VoidCallback? onToggleVisibility,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.w500,
+            fontSize: 13,
+            color: Color(0xFF333333),
+          ),
+        ),
+        const SizedBox(height: 6),
         TextField(
           controller: controller,
           obscureText: obscureText ?? isPassword,
           keyboardType: keyboardType,
           decoration: InputDecoration(
             hintText: hint,
+            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
             suffixIcon: isPassword
                 ? IconButton(
                     icon: Icon(
                       (obscureText ?? true)
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
-                      color: Colors.grey,
+                      color: Colors.grey.shade400,
                     ),
                     onPressed: onToggleVisibility,
                   )
                 : null,
             filled: true,
-            fillColor: Colors.grey[50],
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            fillColor: const Color(0xFFFAFAFA),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFFC1294A),
+                width: 1.5,
+              ),
+            ),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
-              vertical: 15,
-            ), // Ensures the icon is vertically centered
+              vertical: 14,
+            ),
           ),
         ),
       ],
@@ -2146,107 +3009,253 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
 
   // --- 7. SIGN UP SCREEN ---
   Widget _buildSignUpScreen() {
-    return Stack(
-      children: [
-        Container(
-          height: 200,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFFFF8A50), Color(0xFFFFD180)],
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(
+        children: [
+          // ── Gradient header (no arch, flat bottom) ──
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 56, 24, 28),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFE8354A), Color(0xFF8B1A30)],
+              ),
             ),
-          ),
-          child: const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(Icons.person_add_alt_1, size: 40, color: Colors.black87),
                 Text(
-                  'Create Account',
+                  'SariTrack',
                   style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
                     color: Colors.white,
+                    letterSpacing: 0.4,
                   ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Create a new account',
+                  style: TextStyle(fontSize: 13, color: Colors.white70),
                 ),
               ],
             ),
           ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.of(context).size.height * 0.78,
-            ),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(100),
-                topRight: Radius.circular(100),
-              ),
-            ),
-            padding: const EdgeInsets.all(30),
+
+          // ── Form body ──
+          Expanded(
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 20),
-                  _buildTextField(
-                    "Full Name",
-                    "Enter your full name",
+                  // Full Name
+                  _authLabel("Full Name *"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "e.g. Juan Dela Cruz",
                     controller: _signUpNameController,
                   ),
-                  const SizedBox(height: 15),
-                  _buildTextField(
-                    "Email Address",
-                    "Enter your email",
-                    controller: _signUpEmailController,
+                  const SizedBox(height: 18),
+
+                  // Complete Address
+                  _authLabel("Complete Address *"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "Enter Address",
+                    controller: _signUpAddressController,
                   ),
-                  const SizedBox(height: 15),
-                  _buildTextField(
-                    "Password",
-                    "Create a password",
-                    isPassword: true,
+                  const SizedBox(height: 18),
+
+                  // Date of Birth
+                  _authLabel("Date of birth *"),
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime(2000),
+                        firstDate: DateTime(1900),
+                        lastDate: DateTime.now(),
+                        builder: (ctx, child) => Theme(
+                          data: Theme.of(ctx).copyWith(
+                            colorScheme: const ColorScheme.light(
+                              primary: Color(0xFFC1294A),
+                            ),
+                          ),
+                          child: child!,
+                        ),
+                      );
+                      if (picked != null) {
+                        setState(() => _signUpDateOfBirth = picked);
+                      }
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 15,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Text(
+                        _signUpDateOfBirth == null
+                            ? "DD/MM/YY"
+                            : "${_signUpDateOfBirth!.day.toString().padLeft(2, '0')}/"
+                                  "${_signUpDateOfBirth!.month.toString().padLeft(2, '0')}/"
+                                  "${_signUpDateOfBirth!.year.toString().substring(2)}",
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: _signUpDateOfBirth == null
+                              ? Colors.grey.shade400
+                              : const Color(0xFF222222),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Branch Name
+                  _authLabel("Branch Name *"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "Enter Branch Name",
+                    controller: _signUpBranchController,
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Email Address
+                  _authLabel("Email Address"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "you@example.com",
+                    controller: _signUpEmailController,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Password
+                  _authLabel("Password *"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "Minimum of 8 Characters",
                     controller: _signUpPasswordController,
+                    isPassword: true,
                     obscureText: _obscureSignUpPassword,
                     onToggleVisibility: () => setState(
                       () => _obscureSignUpPassword = !_obscureSignUpPassword,
                     ),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 18),
+
+                  // Confirm Password
+                  _authLabel("Confirm Password *"),
+                  const SizedBox(height: 6),
+                  _authField(
+                    hint: "Re-enter password",
+                    controller: _signUpConfirmPasswordController,
+                    isPassword: true,
+                    obscureText: _obscureSignUpConfirmPassword,
+                    onToggleVisibility: () => setState(
+                      () => _obscureSignUpConfirmPassword =
+                          !_obscureSignUpConfirmPassword,
+                    ),
+                  ),
+                  const SizedBox(height: 36),
+
+                  // Create Account button
                   SizedBox(
                     width: double.infinity,
-                    height: 55,
+                    height: 54,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF6D2E),
+                        backgroundColor: const Color(0xFF1A2340),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                         ),
+                        elevation: 0,
                       ),
                       onPressed: _createAccount,
                       child: const Text(
-                        "Sign Up",
-                        style: TextStyle(fontSize: 22, color: Colors.white),
+                        "Create Account",
+                        style: TextStyle(
+                          fontSize: 17,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: () => _navigateTo(1),
-                    child: const Text(
-                      "Already have an account? Sign In",
-                      style: TextStyle(color: Colors.orange),
-                    ),
+                  const SizedBox(height: 18),
+
+                  // Already have an account
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Already have an account? ",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF555555),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => _navigateTo(1),
+                        child: const Text(
+                          "Login Here",
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFFC1294A),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Future<void> _createAccount() async {
+    // Validate required fields
+    if (_signUpNameController.text.trim().isEmpty ||
+        _signUpAddressController.text.trim().isEmpty ||
+        _signUpBranchController.text.trim().isEmpty ||
+        _signUpEmailController.text.trim().isEmpty ||
+        _signUpPasswordController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill in all required fields.")),
+      );
+      return;
+    }
+    if (_signUpPasswordController.text !=
+        _signUpConfirmPasswordController.text) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Passwords do not match.")));
+      return;
+    }
+    if (_signUpPasswordController.text.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Password must be at least 8 characters."),
+        ),
+      );
+      return;
+    }
+
     try {
       UserCredential userCredential = await FirebaseAuth.instance
           .createUserWithEmailAndPassword(
@@ -2259,9 +3268,23 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
           .doc(userCredential.user!.uid)
           .set({
             'fullName': _signUpNameController.text.trim(),
+            'address': _signUpAddressController.text.trim(),
+            'branchName': _signUpBranchController.text.trim(),
+            'dateOfBirth': _signUpDateOfBirth != null
+                ? Timestamp.fromDate(_signUpDateOfBirth!)
+                : null,
             'email': _signUpEmailController.text.trim(),
             'createdAt': FieldValue.serverTimestamp(),
           });
+
+      // Clear fields
+      _signUpNameController.clear();
+      _signUpAddressController.clear();
+      _signUpBranchController.clear();
+      _signUpEmailController.clear();
+      _signUpPasswordController.clear();
+      _signUpConfirmPasswordController.clear();
+      setState(() => _signUpDateOfBirth = null);
 
       ScaffoldMessenger.of(
         context,
@@ -2277,71 +3300,204 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
   // --- 8. PROFILE SCREEN ---
   Widget _buildProfileScreen() {
     final user = FirebaseAuth.instance.currentUser;
-    return FutureBuilder<DocumentSnapshot>(
-      future: FirebaseFirestore.instance
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
           .collection('users')
           .doc(user?.uid)
-          .get(),
+          .snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done &&
-            snapshot.hasData) {
-          final userData = snapshot.data!.data() as Map<String, dynamic>;
-          if (_profileNameController.text.isEmpty) {
-            _profileNameController.text = userData['fullName'] ?? '';
+        // Populate controllers once when data first arrives
+        if (!_profileDataLoaded &&
+            snapshot.connectionState == ConnectionState.active &&
+            snapshot.hasData &&
+            snapshot.data!.exists) {
+          final d = snapshot.data!.data() as Map<String, dynamic>;
+          _profileNameController.text = d['fullName'] ?? '';
+          _profileAddressController.text = d['address'] ?? '';
+          _profileBranchController.text = d['branchName'] ?? '';
+          if (d['dateOfBirth'] != null) {
+            _profileDateOfBirth = (d['dateOfBirth'] as Timestamp).toDate();
           }
+          _profileDataLoaded = true;
         }
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _headerBanner("My Profile", "Manage your account settings"),
-              const SizedBox(height: 30),
-              _buildTextField(
-                "Full Name",
-                "Update your name",
+              const SizedBox(height: 24),
+
+              // ── Avatar & email chip ──
+              Center(
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 38,
+                      backgroundColor: const Color(0xFFC1294A).withAlpha(20),
+                      child: const Icon(
+                        Icons.person,
+                        size: 44,
+                        color: Color(0xFFC1294A),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      user?.email ?? '',
+                      style: const TextStyle(fontSize: 13, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+
+              // ── Section: Personal Info ──
+              _profileSectionLabel("Personal Information"),
+              const SizedBox(height: 12),
+
+              _profileFieldLabel("Full Name *"),
+              const SizedBox(height: 6),
+              _authField(
+                hint: "e.g. Juan Dela Cruz",
                 controller: _profileNameController,
               ),
-              const SizedBox(height: 20),
-              _buildTextField(
-                "New Password",
-                "Enter new password",
-                isPassword: true,
+              const SizedBox(height: 16),
+
+              _profileFieldLabel("Complete Address *"),
+              const SizedBox(height: 6),
+              _authField(
+                hint: "Enter Address",
+                controller: _profileAddressController,
+              ),
+              const SizedBox(height: 16),
+
+              _profileFieldLabel("Date of Birth"),
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _profileDateOfBirth ?? DateTime(2000),
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime.now(),
+                    builder: (ctx, child) => Theme(
+                      data: Theme.of(ctx).copyWith(
+                        colorScheme: const ColorScheme.light(
+                          primary: Color(0xFFC1294A),
+                        ),
+                      ),
+                      child: child!,
+                    ),
+                  );
+                  if (picked != null) {
+                    setState(() => _profileDateOfBirth = picked);
+                  }
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 15,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _profileDateOfBirth == null
+                              ? "DD/MM/YY"
+                              : "${_profileDateOfBirth!.day.toString().padLeft(2, '0')}/"
+                                    "${_profileDateOfBirth!.month.toString().padLeft(2, '0')}/"
+                                    "${_profileDateOfBirth!.year}",
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: _profileDateOfBirth == null
+                                ? Colors.grey.shade400
+                                : const Color(0xFF222222),
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 18,
+                        color: Colors.grey.shade400,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              _profileFieldLabel("Branch Name *"),
+              const SizedBox(height: 6),
+              _authField(
+                hint: "Enter Branch Name",
+                controller: _profileBranchController,
+              ),
+              const SizedBox(height: 28),
+
+              // ── Section: Security ──
+              _profileSectionLabel("Security"),
+              const SizedBox(height: 12),
+
+              _profileFieldLabel("New Password"),
+              const SizedBox(height: 6),
+              _authField(
+                hint: "Leave blank to keep current",
                 controller: _profilePasswordController,
+                isPassword: true,
                 obscureText: _obscureProfilePassword,
                 onToggleVisibility: () => setState(
                   () => _obscureProfilePassword = !_obscureProfilePassword,
                 ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
+
+              // ── Save button ──
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 54,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
+                    backgroundColor: const Color(0xFFC1294A),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    elevation: 0,
                   ),
                   onPressed: _updateProfile,
                   child: const Text(
-                    "Update Profile",
-                    style: TextStyle(color: Colors.white, fontSize: 18),
+                    "Save Changes",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ── Delete account ──
+              Center(
+                child: TextButton(
+                  onPressed: _confirmDeleteAccount,
+                  child: const Text(
+                    "Delete Account",
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
-              TextButton(
-                onPressed: _confirmDeleteAccount,
-                child: const Text(
-                  "Delete Account",
-                  style: TextStyle(
-                    color: Colors.red,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
             ],
           ),
         );
@@ -2349,18 +3505,68 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
     );
   }
 
+  Widget _profileSectionLabel(String text) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1A2340),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Divider(color: Colors.grey.shade200, height: 1),
+      ],
+    );
+  }
+
+  Widget _profileFieldLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: Color(0xFF333333),
+      ),
+    );
+  }
+
   Future<void> _updateProfile() async {
+    if (_profileNameController.text.trim().isEmpty ||
+        _profileAddressController.text.trim().isEmpty ||
+        _profileBranchController.text.trim().isEmpty) {
+      _showNotification("Full Name, Address, and Branch Name are required.");
+      return;
+    }
+
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) return;
 
-      // Update Name in Firestore
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).update(
-        {'fullName': _profileNameController.text.trim()},
-      );
+      // Build the update map
+      final Map<String, dynamic> updates = {
+        'fullName': _profileNameController.text.trim(),
+        'address': _profileAddressController.text.trim(),
+        'branchName': _profileBranchController.text.trim(),
+        'dateOfBirth': _profileDateOfBirth != null
+            ? Timestamp.fromDate(_profileDateOfBirth!)
+            : null,
+      };
 
-      // Update Password if provided
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .update(updates);
+
+      // Update password only if a new one was entered
       if (_profilePasswordController.text.isNotEmpty) {
+        if (_profilePasswordController.text.length < 8) {
+          _showNotification("Password must be at least 8 characters.");
+          return;
+        }
         await user.updatePassword(_profilePasswordController.text.trim());
         _profilePasswordController.clear();
       }
@@ -2484,7 +3690,7 @@ class _MainNavigationControllerState extends State<MainNavigationController> {
                     Colors.lime,
                     Colors.yellow,
                     Colors.amber,
-                    Colors.orange,
+                    const Color(0xFFC1294A),
                     Colors.deepOrange,
                     Colors.brown,
                     Colors.grey,
@@ -2611,7 +3817,7 @@ class _ProductDetailsPopupState extends State<_ProductDetailsPopup> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.orange),
+                      icon: const Icon(Icons.edit, color: Color(0xFFC1294A)),
                       onPressed: () {
                         Navigator.pop(context);
                         widget.onEdit(widget.docId, widget.data);
@@ -2653,7 +3859,7 @@ class _ProductDetailsPopupState extends State<_ProductDetailsPopup> {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.orange,
+                    color: const Color(0xFFC1294A),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -2857,7 +4063,9 @@ class _EditProductDialogState extends State<_EditProductDialog> {
           child: const Text("Cancel"),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFC1294A),
+          ),
           onPressed: () async {
             try {
               await FirebaseFirestore.instance
@@ -2980,7 +4188,7 @@ class _CategoryManagerDialogState extends State<_CategoryManagerDialog> {
     final name = _catCtrl.text.trim();
     if (name.isNotEmpty) {
       await FirebaseFirestore.instance.collection('categories').doc(name).set({
-        'color': Colors.orange.value,
+        'color': const Color(0xFFC1294A).value,
       });
       _catCtrl.clear();
       widget.onNotify("Category Added");
